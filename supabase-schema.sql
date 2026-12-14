@@ -103,9 +103,6 @@ begin
   end if;
 end
 $$;
-insert into public.site_channel_editors (user_id)
-values ('efd549f6-8859-4851-92b7-95cc085e7e137')
-on conflict (user_id) do nothing;
 
 do $$
 begin
