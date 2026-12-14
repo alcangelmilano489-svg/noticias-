@@ -702,9 +702,11 @@
         setStatus(message, status === "published"
           ? "Noticia publicada. Ya aparece en la portada y se actualiza en vivo en las demás pestañas y dispositivos."
           : "Borrador guardado. Aún no aparece en la portada.", false);
+        message.scrollIntoView({ behavior: "smooth", block: "center" });
       } catch (error) {
         console.error("No se pudo guardar la noticia local.", error);
         setStatus(message, `No se pudo guardar la noticia: ${error.message}`, true);
+        message.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     });
 
