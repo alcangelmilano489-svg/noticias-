@@ -24,6 +24,14 @@
     other: "",
   });
   let channelSubscription = null;
+  let channelRetryTimer = null;
+  let articlesSubscription = null;
+  let articlesRetryTimer = null;
+  let articlesPollTimer = null;
+  let articlesRefreshTimer = null;
+  let articlesRefreshInFlight = false;
+  let articlesRefreshQueued = false;
+  let liveArticlesStarted = false;
 
   function normalizeExternalUrl(value) {
     if (!value) return "";
@@ -105,6 +113,44 @@
     section.hidden = count === 0;
   }
 
+  function scheduleChannelResubscribe(status) {
+    if (channelRetryTimer) return;
+    channelRetryTimer = window.setTimeout(() => {
+      channelRetryTimer = null;
+      subscribeToChannels(status);
+    }, 5000);
+  }
+
+  function subscribeToChannels(status) {
+    if (channelSubscription || !dataStore || !dataStore.channels || typeof dataStore.channels.subscribeToChanges !== "function") return;
+    try {
+      channelSubscription = dataStore.channels.subscribeToChanges((updatedSettings) => {
+        try {
+          renderChannelSettings(normalizeChannelSettings(updatedSettings || emptyChannelSettings));
+        } catch (error) {
+          console.error("La actualización recibida de los canales no es válida.", error);
+          const statusEl = document.querySelector("#channel-load-status") || status;
+          const section = document.querySelector("#channel-links");
+          if (statusEl) setStatus(statusEl, `No se pudieron actualizar los canales: ${error.message}`, true);
+          if (section) section.hidden = false;
+        }
+      }, (error) => {
+        console.error("No se pudo mantener la actualización instantánea de los canales.", error);
+        const stale = channelSubscription;
+        channelSubscription = null;
+        if (stale && dataStore.unsubscribe) dataStore.unsubscribe(stale);
+        const statusEl = document.querySelector("#channel-load-status") || status;
+        const section = document.querySelector("#channel-links");
+        if (statusEl) setStatus(statusEl, `No se pudo mantener la conexión en tiempo real: ${error.message}`, true);
+        if (section) section.hidden = false;
+        scheduleChannelResubscribe(statusEl);
+      });
+    } catch (error) {
+      console.error("No se pudo iniciar la actualización instantánea de los canales.", error);
+      scheduleChannelResubscribe(status);
+    }
+  }
+
   async function renderChannelLinks() {
     const section = document.querySelector("#channel-links");
     const status = document.querySelector("#channel-load-status");
@@ -113,21 +159,6 @@
     try {
       const settings = await loadPublishedChannelSettings();
       renderChannelSettings(settings);
-      if (!channelSubscription) {
-        channelSubscription = dataStore.channels.subscribeToChanges((updatedSettings) => {
-          try {
-            renderChannelSettings(normalizeChannelSettings(updatedSettings || emptyChannelSettings));
-          } catch (error) {
-            console.error("La actualización recibida de los canales no es válida.", error);
-            if (status) setStatus(status, `No se pudieron actualizar los canales: ${error.message}`, true);
-            section.hidden = false;
-          }
-        }, (error) => {
-          console.error("No se pudo mantener la actualización instantánea de los canales.", error);
-          if (status) setStatus(status, `No se pudo mantener la conexión en tiempo real: ${error.message}`, true);
-          section.hidden = false;
-        });
-      }
     } catch (error) {
       console.error("No se pudieron cargar los canales del medio.", error);
       const list = document.querySelector("#channel-link-list");
@@ -137,6 +168,7 @@
         section.hidden = false;
       }
     }
+    subscribeToChannels(status);
   }
 
   function assetUrl(asset) {
@@ -182,12 +214,13 @@
 
     const href = articleHref(article);
     const mediaLink = document.createElement("a");
-    mediaLink.className = article.cover ? "card-image image-link" : "card-image image-placeholder";
+    const coverUrl = article.cover ? assetUrl(article.cover) : "";
+    mediaLink.className = coverUrl ? "card-image image-link" : "card-image image-placeholder";
     mediaLink.href = href;
     mediaLink.setAttribute("aria-label", `Leer: ${article.title}`);
-    if (article.cover) {
+    if (coverUrl) {
       const image = document.createElement("img");
-      image.src = assetUrl(article.cover);
+      image.src = coverUrl;
       image.alt = article.cover.name ? `Foto: ${article.cover.name}` : `Foto de portada: ${article.title}`;
       image.loading = "lazy";
       mediaLink.append(image);
@@ -223,7 +256,7 @@
     }
 
     const time = document.createElement("time");
-    time.dateTime = (article.publishedAt || article.updatedAt).slice(0, 10);
+    time.dateTime = (article.publishedAt || article.updatedAt || "").slice(0, 10);
     time.textContent = formatDate(article.publishedAt || article.updatedAt);
     copy.append(time);
     card.append(copy);
@@ -234,17 +267,90 @@
     const list = document.querySelector("#local-news-list");
     const status = document.querySelector("#local-news-status");
     if (!list) return;
+    if (articlesRefreshInFlight) {
+      articlesRefreshQueued = true;
+      return;
+    }
+    articlesRefreshInFlight = true;
 
     try {
       const articles = await dataStore.articles.list();
       const published = articles
         .filter((article) => article.status === "published")
-        .sort((left, right) => (right.publishedAt || right.updatedAt).localeCompare(left.publishedAt || left.updatedAt));
+        .sort((left, right) => (right.publishedAt || right.updatedAt || "").localeCompare(left.publishedAt || left.updatedAt || ""));
       list.replaceChildren(...published.map(createNewsCard));
       window.dispatchEvent(new Event("local-news-updated"));
     } catch (error) {
       console.error("No se pudieron cargar las noticias locales.", error);
       setStatus(status, `No se pudieron cargar las noticias locales: ${error.message}`, true);
+    } finally {
+      articlesRefreshInFlight = false;
+      if (articlesRefreshQueued) {
+        articlesRefreshQueued = false;
+        renderHomepageArticles();
+      }
+    }
+  }
+
+  function refreshLiveArticles() {
+    if (articlesRefreshTimer) return;
+    articlesRefreshTimer = window.setTimeout(() => {
+      articlesRefreshTimer = null;
+      renderHomepageArticles();
+      renderArticlePage();
+      window.dispatchEvent(new Event("editorial-articles-changed"));
+    }, 250);
+  }
+
+  function scheduleArticlesResubscribe() {
+    if (articlesRetryTimer) return;
+    articlesRetryTimer = window.setTimeout(() => {
+      articlesRetryTimer = null;
+      subscribeToArticleChangesLive();
+    }, 5000);
+  }
+
+  function subscribeToArticleChangesLive() {
+    if (articlesSubscription || !dataStore || !dataStore.articles || typeof dataStore.articles.subscribeToChanges !== "function") return;
+    try {
+      articlesSubscription = dataStore.articles.subscribeToChanges(
+        () => refreshLiveArticles(),
+        (error) => {
+          console.error("No se pudo mantener la actualización instantánea de las noticias; se sigue sondeando.", error);
+          const stale = articlesSubscription;
+          articlesSubscription = null;
+          if (stale && dataStore.unsubscribe) dataStore.unsubscribe(stale);
+          scheduleArticlesResubscribe();
+        },
+      );
+    } catch (error) {
+      console.error("No se pudo iniciar la actualización instantánea de las noticias; se sigue sondeando.", error);
+      scheduleArticlesResubscribe();
+    }
+  }
+
+  function startLiveArticleUpdates() {
+    if (liveArticlesStarted) return;
+    liveArticlesStarted = true;
+    if (!document.querySelector("#local-news-list, #local-article-view, #article-list")) return;
+    subscribeToArticleChangesLive();
+    if (articlesPollTimer) window.clearInterval(articlesPollTimer);
+    articlesPollTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") refreshLiveArticles();
+    }, 15000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") refreshLiveArticles();
+    });
+    window.addEventListener("focus", refreshLiveArticles);
+    window.addEventListener("online", () => {
+      if (!articlesSubscription) subscribeToArticleChangesLive();
+      refreshLiveArticles();
+    });
+    try {
+      const broadcast = new BroadcastChannel("flash-noticioso-news");
+      broadcast.onmessage = () => refreshLiveArticles();
+    } catch (_error) {
+      // Sin BroadcastChannel, el sondeo y Realtime cubren el refresco.
     }
   }
 
@@ -302,14 +408,14 @@
     const byline = document.createElement("span");
     byline.textContent = `Flash Noticioso · ${article.category}`;
     const published = document.createElement("time");
-    const publishedAt = article.publishedAt || article.updatedAt;
+    const publishedAt = article.publishedAt || article.updatedAt || "";
     published.dateTime = publishedAt.slice(0, 10);
     published.textContent = formatDate(publishedAt);
     meta.append(byline, published);
     header.append(meta);
     container.append(header);
 
-    if (article.cover) {
+    if (article.cover && assetUrl(article.cover)) {
       container.append(createFigure(article.cover, article.cover.name ? `Foto: ${article.cover.name}` : "", false));
     }
 
@@ -324,7 +430,7 @@
     layout.append(body);
     container.append(layout);
 
-    if (article.video) {
+    if (article.video && assetUrl(article.video)) {
       container.append(createFigure(article.video, article.video.name ? `Video: ${article.video.name}` : "Video de la noticia", true));
     }
 
@@ -332,7 +438,7 @@
       const gallery = document.createElement("div");
       gallery.className = "article-gallery";
       article.gallery.forEach((image) => {
-        gallery.append(createFigure(image, image.name ? `Foto: ${image.name}` : "", false));
+        if (assetUrl(image)) gallery.append(createFigure(image, image.name ? `Foto: ${image.name}` : "", false));
       });
       container.append(gallery);
     }
@@ -376,7 +482,7 @@
       }
       document.title = `${article.title} | Flash Noticioso`;
       const banner = document.querySelector(".demo-banner");
-      if (banner) banner.textContent = "Noticia publicada localmente · Flash Noticioso";
+      if (banner) banner.textContent = "Noticia publicada · Flash Noticioso";
       const categoryTargets = {
         Nacional: "nacional",
         Mundo: "mundo",
@@ -428,12 +534,12 @@
         video.src = assetUrl(asset);
         video.controls = true;
         video.preload = "metadata";
-        row.append(video);
+        if (video.src) row.append(video);
       } else {
         const image = document.createElement("img");
         image.src = assetUrl(asset);
         image.alt = name.textContent;
-        row.append(image);
+        if (image.src) row.append(image);
       }
       container.append(row);
     });
@@ -441,7 +547,7 @@
   }
 
   function statusLabel(status) {
-    return status === "published" ? "Publicada localmente" : "Borrador";
+    return status === "published" ? "Publicada" : "Borrador";
   }
 
   async function initializeEditor() {
@@ -588,8 +694,8 @@
         resetEditor();
         await refreshList();
         setStatus(message, status === "published"
-          ? "Noticia publicada en esta versión local. Ya aparece en la portada."
-          : "Borrador guardado en este navegador. Aún no aparece en la portada.", false);
+          ? "Noticia publicada. Ya aparece en la portada y se actualiza en vivo en las demás pestañas y dispositivos."
+          : "Borrador guardado. Aún no aparece en la portada.", false);
       } catch (error) {
         console.error("No se pudo guardar la noticia local.", error);
         setStatus(message, `No se pudo guardar la noticia: ${error.message}`, true);
@@ -609,16 +715,20 @@
           await editArticle(button.dataset.id);
         } else if (button.dataset.action === "delete") {
           const article = await dataStore.articles.get(button.dataset.id);
-          if (!article || !window.confirm(`¿Eliminar “${article.title}” y sus archivos de este navegador?`)) return;
+          if (!article || !window.confirm(`¿Eliminar “${article.title}”?`)) return;
           await dataStore.articles.remove(article.id);
           if (editingArticle && editingArticle.id === article.id) resetEditor();
           await refreshList();
-          setStatus(message, "Noticia y archivos eliminados de este navegador.", false);
+          setStatus(message, "Noticia eliminada.", false);
         }
       } catch (error) {
         console.error("No se pudo completar la acción editorial.", error);
         setStatus(message, `No se pudo completar la acción: ${error.message}`, true);
       }
+    });
+
+    window.addEventListener("editorial-articles-changed", () => {
+      refreshList().catch((error) => console.error("No se pudo refrescar la lista editorial en vivo.", error));
     });
 
     try {
@@ -820,4 +930,5 @@
   renderChannelLinks();
   initializeEditor();
   initializeChannelSettings();
+  startLiveArticleUpdates();
 })();

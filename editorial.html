@@ -9,12 +9,12 @@
   <link rel="stylesheet" href="styles.css?v=2">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
   <script src="supabase-config.js?v=1" defer></script>
-  <script src="db.js?v=4" defer></script>
-  <script src="editorial.js?v=6" defer></script>
+  <script src="db.js?v=5" defer></script>
+  <script src="editorial.js?v=7" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
-  <div class="demo-banner">Canales compartidos en la nube · Noticias locales en este navegador</div>
+  <div class="demo-banner">Canales y noticias compartidos en la nube · Actualización en vivo entre pestañas</div>
 
   <header class="site-header">
     <div class="header-top shell">
@@ -33,7 +33,7 @@
       <h1>Área editorial</h1>
       <p>Administra los canales compartidos y crea noticias locales para probar el flujo editorial.</p>
     </div>
-    <p class="editorial-local-note">Los canales se guardan en Supabase y aparecen para todos los visitantes. Las noticias y sus archivos todavía se guardan solo en este navegador y no se sincronizan.</p>
+    <p class="editorial-local-note">Los canales y las noticias se guardan en Supabase y aparecen para todos los visitantes. La portada se actualiza en vivo (Realtime) y, como respaldo, al volver a la pestaña o cada 15 segundos.</p>
     <p class="editorial-message" id="editor-message" role="status" aria-live="polite" hidden></p>
 
     <section class="editorial-panel channel-settings-panel" id="canales" aria-labelledby="channel-settings-title">
@@ -180,7 +180,7 @@
 
     <section class="editorial-posts" aria-labelledby="article-list-title">
       <div class="section-heading">
-        <div><span class="eyebrow">Contenido guardado en este navegador</span><h2 id="article-list-title">Noticias y borradores</h2></div>
+        <div><span class="eyebrow">Contenido en la nube</span><h2 id="article-list-title">Noticias y borradores</h2></div>
       </div>
       <p class="editorial-empty" id="article-list-empty" hidden>Todavía no hay noticias. Crea una con el formulario de arriba.</p>
       <ul class="editorial-post-list" id="article-list"></ul>

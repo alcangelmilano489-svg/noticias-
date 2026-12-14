@@ -17,6 +17,43 @@
     return cloudClient;
   }
 
+  let articlesBroadcastChannel = null;
+  try {
+    articlesBroadcastChannel = typeof BroadcastChannel === "function"
+      ? new BroadcastChannel("flash-noticioso-news")
+      : null;
+  } catch (_error) {
+    articlesBroadcastChannel = null;
+  }
+
+  function notifyArticlesChanged() {
+    try {
+      if (articlesBroadcastChannel) {
+        articlesBroadcastChannel.postMessage({ type: "articles-changed", at: Date.now() });
+      }
+    } catch (_error) {
+      // BroadcastChannel no disponible (p. ej. file://): el polling cubre el refresco.
+    }
+  }
+
+  function sanitizeAsset(asset) {
+    if (!asset || typeof asset !== "object") return null;
+    return { name: asset.name || "", type: asset.type || "" };
+  }
+
+  // Los Blob/File no son JSON: al guardarlos en la columna jsonb se perderían.
+  // Hacia la nube solo van metadatos; el archivo se conserva en el caché local.
+  function sanitizeArticleForCloud(article) {
+    return {
+      ...article,
+      cover: sanitizeAsset(article.cover),
+      video: sanitizeAsset(article.video),
+      gallery: Array.isArray(article.gallery)
+        ? article.gallery.map(sanitizeAsset).filter(Boolean)
+        : [],
+    };
+  }
+
   function openDatabase() {
     if (!window.indexedDB) {
       return Promise.reject(new Error("Este navegador no permite guardar noticias localmente."));
@@ -49,7 +86,31 @@
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      return Array.isArray(data) ? data : [];
+      const rows = Array.isArray(data) ? data.map((row) => row.data || row) : [];
+      try {
+        const database = await openDatabase();
+        const cached = await new Promise((resolve, reject) => {
+          const request = database.transaction("articles", "readonly").objectStore("articles").getAll();
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error("No se pudo leer el caché local."));
+        });
+        const cachedById = new Map((cached || []).map((item) => [item.id, item]));
+        rows.forEach((article) => {
+          const local = cachedById.get(article.id);
+          if (!local) return;
+          if ((!article.cover || !article.cover.blob) && local.cover && local.cover.blob instanceof Blob) article.cover = local.cover;
+          if ((!article.video || !article.video.blob) && local.video && local.video.blob instanceof Blob) article.video = local.video;
+          if (Array.isArray(local.gallery) && local.gallery.length && Array.isArray(article.gallery)) {
+            const localBlobs = local.gallery.map((item) => (item && item.blob instanceof Blob ? item.blob : null));
+            article.gallery = article.gallery.map((item, index) => (
+              localBlobs[index] ? { ...item, blob: localBlobs[index] } : item
+            ));
+          }
+        });
+      } catch (_cacheError) {
+        // La lista de la nube sigue válida aunque el caché local no esté disponible.
+      }
+      return rows;
     } catch (cloudError) {
       console.warn("Leyendo noticias desde caché local:", cloudError.message);
       const database = await openDatabase();
@@ -70,7 +131,30 @@
         .maybeSingle();
 
       if (error) throw error;
-      if (data) return data;
+      if (data) {
+        const article = data.data || data;
+        try {
+          const database = await openDatabase();
+          const local = await new Promise((resolve, reject) => {
+            const request = database.transaction("articles", "readonly").objectStore("articles").get(article.id);
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error || new Error("No se pudo leer el caché local."));
+          });
+          if (local) {
+            if ((!article.cover || !article.cover.blob) && local.cover && local.cover.blob instanceof Blob) article.cover = local.cover;
+            if ((!article.video || !article.video.blob) && local.video && local.video.blob instanceof Blob) article.video = local.video;
+            if (Array.isArray(local.gallery) && Array.isArray(article.gallery)) {
+              article.gallery = article.gallery.map((item, index) => {
+                const localItem = local.gallery[index];
+                return localItem && localItem.blob instanceof Blob ? { ...item, blob: localItem.blob } : item;
+              });
+            }
+          }
+        } catch (_cacheError) {
+          // La noticia de la nube sigue válida sin los archivos locales.
+        }
+        return article;
+      }
     } catch (cloudError) {
       console.warn("Buscando noticia en caché local:", cloudError.message);
     }
@@ -85,8 +169,9 @@
 
   async function saveArticle(article) {
     const payload = {
-      ...article,
-      created_at: article.created_at || new Date().toISOString(),
+      id: article.id,
+      data: sanitizeArticleForCloud(article),
+      created_at: article.createdAt || article.created_at || new Date().toISOString(),
     };
 
     const { data, error } = await getCloudClient()
@@ -99,7 +184,7 @@
       throw new Error(`No se pudo guardar la noticia en Supabase: ${error.message}`);
     }
 
-    const saved = data || payload;
+    const saved = article;
 
     try {
       const database = await openDatabase();
@@ -113,6 +198,7 @@
       // Si falla el caché local, la noticia ya quedó en Supabase.
     }
 
+    notifyArticlesChanged();
     return saved;
   }
 
@@ -137,6 +223,7 @@
     } catch (_cacheError) {
       // Si falla el borrado local, ya se eliminó en Supabase.
     }
+    notifyArticlesChanged();
   }
 
   function readChannelDraft() {
@@ -232,12 +319,40 @@
       });
   }
 
+  function subscribeToArticleChanges(callback, onError) {
+    return getCloudClient()
+      .channel("flash-noticioso-noticias")
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "noticias",
+      }, (payload) => callback(payload))
+      .subscribe((status, error) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          const connectionError = error || new Error(`La suscripción de noticias terminó con el estado ${status}.`);
+          if (onError) onError(connectionError);
+          else console.error("No se pudo activar la actualización instantánea de las noticias.", connectionError);
+        }
+      });
+  }
+
+  async function unsubscribeChannel(channel) {
+    if (!channel || !cloudClient) return;
+    try {
+      await cloudClient.removeChannel(channel);
+    } catch (_error) {
+      // El canal ya no existe en el cliente; la nueva suscripción puede crearlo de nuevo.
+    }
+  }
+
   window.FlashNoticiosoDB = Object.freeze({
+    unsubscribe: unsubscribeChannel,
     articles: Object.freeze({
       list: listArticles,
       get: getArticle,
       save: saveArticle,
       remove: removeArticle,
+      subscribeToChanges: subscribeToArticleChanges,
     }),
     auth: Object.freeze({
       getSession: getAuthSession,

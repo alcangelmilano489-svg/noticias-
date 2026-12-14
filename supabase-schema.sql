@@ -62,6 +62,47 @@ create policy "Editors can read their own access row"
   to authenticated
   using (user_id = (select auth.uid()));
 
+create table if not exists public.noticias (
+  id text primary key,
+  data jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.noticias add column if not exists data jsonb;
+alter table public.noticias add column if not exists created_at timestamptz not null default now();
+
+alter table public.noticias enable row level security;
+
+grant select, insert, update, delete on public.noticias to anon, authenticated;
+
+drop policy if exists "Anyone can read noticias" on public.noticias;
+create policy "Anyone can read noticias"
+  on public.noticias
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Anyone can write noticias" on public.noticias;
+create policy "Anyone can write noticias"
+  on public.noticias
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'noticias'
+  ) then
+    execute 'alter publication supabase_realtime add table public.noticias';
+  end if;
+end
+$$;
 insert into public.site_channel_editors (user_id)
 values ('efd549f6-8859-4851-92b7-95cc085e7e137')
 on conflict (user_id) do nothing;
