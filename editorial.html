@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Área editorial local de Flash Noticioso para crear, editar y publicar noticias.">
+  <meta name="theme-color" content="#111111">
+  <title>Área editorial | Flash Noticioso</title>
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
+  <script src="supabase-config.js?v=1" defer></script>
+  <script src="db.js?v=4" defer></script>
+  <script src="editorial.js?v=6" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <div class="demo-banner">Canales compartidos en la nube · Noticias locales en este navegador</div>
+
+  <header class="site-header">
+    <div class="header-top shell">
+      <a class="brand" href="index.html" aria-label="Flash Noticioso, portada">
+        <img class="brand-logo" src="assets/flash-noticioso-logo-azul-noche.png" alt="Flash Noticioso">
+      </a>
+      <div class="header-tools">
+        <a class="text-link" href="index.html">← Volver a la portada</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido" class="shell editorial-page">
+    <div class="editorial-intro">
+      <span class="eyebrow">Edición y publicación</span>
+      <h1>Área editorial</h1>
+      <p>Administra los canales compartidos y crea noticias locales para probar el flujo editorial.</p>
+    </div>
+    <p class="editorial-local-note">Los canales se guardan en Supabase y aparecen para todos los visitantes. Las noticias y sus archivos todavía se guardan solo en este navegador y no se sincronizan.</p>
+    <p class="editorial-message" id="editor-message" role="status" aria-live="polite" hidden></p>
+
+    <section class="editorial-panel channel-settings-panel" id="canales" aria-labelledby="channel-settings-title">
+      <div class="editorial-panel-heading">
+        <div>
+          <span class="eyebrow">Presencia del medio</span>
+          <h2 id="channel-settings-title">Canales para seguirnos</h2>
+        </div>
+      </div>
+      <p class="editorial-help">Inicia sesión con tu usuario editorial. Al guardar, los canales se actualizan para todos los visitantes sin reemplazar archivos ni volver a desplegar el sitio.</p>
+      <form class="editorial-form" id="editor-auth-form">
+        <label class="editorial-field" for="editor-auth-email">
+          <span>Correo editorial</span>
+          <input id="editor-auth-email" name="email" type="email" autocomplete="username" required>
+        </label>
+        <label class="editorial-field" for="editor-auth-password">
+          <span>Contraseña</span>
+          <input id="editor-auth-password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <div class="editorial-actions editorial-field-full">
+          <button class="button button-publish" type="submit">Iniciar sesión</button>
+          <button class="button button-draft" id="editor-logout" type="button" hidden>Cerrar sesión</button>
+        </div>
+      </form>
+      <p class="editorial-message" id="editor-auth-message" role="status" aria-live="polite"></p>
+      <p class="editorial-help">La escritura está limitada al usuario editorial autorizado en Supabase.</p>
+      <p class="editorial-message" id="channel-message" role="status" aria-live="polite" hidden></p>
+      <form class="editorial-form" id="channels-form">
+        <label class="editorial-field editorial-field-full" for="channel-invite">
+          <span>Mensaje para invitar a seguir los canales</span>
+          <input id="channel-invite" name="invite" type="text" maxlength="160" placeholder="Síguenos en nuestros canales oficiales">
+        </label>
+        <label class="editorial-field" for="channel-whatsapp">
+          <span>Canal de WhatsApp</span>
+          <input id="channel-whatsapp" name="whatsapp" type="url" placeholder="https://whatsapp.com/channel/...">
+        </label>
+        <label class="editorial-field" for="channel-instagram">
+          <span>Instagram</span>
+          <input id="channel-instagram" name="instagram" type="url" placeholder="https://instagram.com/...">
+        </label>
+        <label class="editorial-field" for="channel-facebook">
+          <span>Facebook</span>
+          <input id="channel-facebook" name="facebook" type="url" placeholder="https://facebook.com/...">
+        </label>
+        <label class="editorial-field" for="channel-youtube">
+          <span>YouTube</span>
+          <input id="channel-youtube" name="youtube" type="url" placeholder="https://youtube.com/@...">
+        </label>
+        <label class="editorial-field" for="channel-tiktok">
+          <span>TikTok</span>
+          <input id="channel-tiktok" name="tiktok" type="url" placeholder="https://tiktok.com/@...">
+        </label>
+        <label class="editorial-field" for="channel-telegram">
+          <span>Telegram</span>
+          <input id="channel-telegram" name="telegram" type="url" placeholder="https://t.me/...">
+        </label>
+        <label class="editorial-field" for="channel-other-label">
+          <span>Nombre de otro canal</span>
+          <input id="channel-other-label" name="other_label" type="text" maxlength="60" placeholder="Por ejemplo: X, web oficial">
+        </label>
+        <label class="editorial-field" for="channel-other">
+          <span>Enlace del otro canal</span>
+          <input id="channel-other" name="other" type="url" placeholder="https://...">
+        </label>
+        <div class="editorial-actions editorial-field-full">
+          <button class="button button-publish" type="submit">Guardar canales</button>
+          <button class="button button-draft" id="export-channels" type="button">Descargar respaldo JSON</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="editorial-panel" aria-labelledby="editor-form-title">
+      <div class="editorial-panel-heading">
+        <div>
+          <span class="eyebrow">Redacción</span>
+          <h2 id="editor-form-title">Nueva noticia</h2>
+        </div>
+        <button class="text-link editorial-cancel" id="cancel-edit" type="button" hidden>Cancelar edición</button>
+      </div>
+
+      <form class="editorial-form" id="editor-form">
+        <label class="editorial-field editorial-field-full" for="article-title">
+          <span>Titular</span>
+          <input id="article-title" name="title" type="text" required maxlength="200" autocomplete="off">
+        </label>
+
+        <label class="editorial-field" for="article-category">
+          <span>Sección</span>
+          <select id="article-category" name="category" required>
+            <option value="">Selecciona una sección</option>
+            <option>Nacional</option>
+            <option>Mundo</option>
+            <option>Cultura</option>
+            <option>Economía</option>
+            <option>Deportes</option>
+            <option>Tecnología</option>
+            <option>Opinión</option>
+            <option>Ambiente</option>
+            <option>Salud</option>
+            <option>Otra</option>
+          </select>
+        </label>
+
+        <label class="editorial-field" for="article-summary">
+          <span>Resumen</span>
+          <textarea id="article-summary" name="summary" rows="3" maxlength="500" placeholder="Una bajada breve para la portada"></textarea>
+        </label>
+
+        <label class="editorial-field editorial-field-full" for="article-content">
+          <span>Texto de la noticia</span>
+          <textarea id="article-content" name="content" rows="12" placeholder="Escribe el contenido. Separa los párrafos con una línea en blanco."></textarea>
+        </label>
+
+        <label class="editorial-field editorial-field-full" for="article-source">
+          <span>Fuente o referencia (opcional)</span>
+          <input id="article-source" name="source" type="url" placeholder="https://">
+        </label>
+
+        <label class="editorial-field editorial-field-full" for="article-cover">
+          <span>Foto de portada (opcional)</span>
+          <input id="article-cover" name="cover" type="file" accept="image/*">
+          <span class="editorial-help">Al editar, deja el campo vacío para conservar la foto actual.</span>
+        </label>
+
+        <label class="editorial-field editorial-field-full" for="article-gallery">
+          <span>Fotos adicionales (opcional)</span>
+          <input id="article-gallery" name="gallery" type="file" accept="image/*" multiple>
+          <span class="editorial-help">Puedes seleccionar varias fotos; al editar, las nuevas se agregan a la galería actual.</span>
+        </label>
+
+        <label class="editorial-field editorial-field-full" for="article-video">
+          <span>Video (opcional)</span>
+          <input id="article-video" name="video" type="file" accept="video/*">
+          <span class="editorial-help">Al editar, deja el campo vacío para conservar el video actual.</span>
+        </label>
+
+        <div class="editorial-current-media editorial-field-full" id="current-media" hidden></div>
+        <div class="editorial-actions editorial-field-full">
+          <button class="button button-draft" type="submit" name="intent" value="draft">Guardar borrador</button>
+          <button class="button button-publish" type="submit" name="intent" value="publish">Publicar noticia</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="editorial-posts" aria-labelledby="article-list-title">
+      <div class="section-heading">
+        <div><span class="eyebrow">Contenido guardado en este navegador</span><h2 id="article-list-title">Noticias y borradores</h2></div>
+      </div>
+      <p class="editorial-empty" id="article-list-empty" hidden>Todavía no hay noticias. Crea una con el formulario de arriba.</p>
+      <ul class="editorial-post-list" id="article-list"></ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-bottom"><div class="shell"><span>© 2026 Flash Noticioso · Editor local</span><span>Demo sin autenticación: no publicar esta página.</span></div></div>
+  </footer>
+</body>
+</html>

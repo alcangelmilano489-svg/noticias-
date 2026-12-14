@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Flash Noticioso: noticias claras, actuales y fáciles de consultar.">
+  <meta name="google-site-verification" content="M6KOquyi12TfrkyLnv57h3fI8lEY4pjcvUrEeBf64PA">
+  <meta name="theme-color" content="#17456b">
+  <title>Flash Noticioso | Información clara, al instante</title>
+  <link rel="preconnect" href="https://images.unsplash.com">
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script src="script.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
+  <script src="supabase-config.js?v=1" defer></script>
+  <script src="db.js?v=4" defer></script>
+  <script src="editorial.js?v=6" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <div class="demo-banner">Prueba local · Contenido temporal de fuentes externas; reemplazar antes de publicar</div>
+
+  <header class="site-header">
+    <div class="header-top shell">
+      <a class="brand" href="index.html" aria-label="Flash Noticioso, portada">
+        <img class="brand-logo" src="assets/flash-noticioso-logo-azul-noche.png" alt="Flash Noticioso">
+      </a>
+      <div class="header-tools">
+        <span class="edition-date">Sábado, 12 de diciembre de 2026</span>
+        <a class="newsletter-link" href="#boletin">Recibe el boletín <span aria-hidden="true">↗</span></a>
+        <a class="editor-link" href="editorial.html" aria-label="Área editorial" title="Área editorial"><span aria-hidden="true">&#9881;</span><span class="visually-hidden">Área editorial</span></a>
+      </div>
+    </div>
+    <div class="nav-wrap">
+      <div class="shell nav-inner">
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
+          <span class="menu-icon" aria-hidden="true">☰</span>
+          <span class="visually-hidden">Abrir menú de navegación</span>
+        </button>
+        <nav class="primary-nav" id="primary-nav" aria-label="Navegación principal">
+          <a class="nav-breaking" href="index.html#ultima-hora"><span class="live-dot" aria-hidden="true"></span> Última hora</a>
+          <a href="index.html?seccion=nacional">Nacional</a>
+          <a href="index.html?seccion=mundo">Mundo</a>
+          <a href="index.html?seccion=cultura">Cultura</a>
+          <a href="index.html?seccion=economia">Economía</a>
+          <a href="index.html?seccion=deportes">Deportes</a>
+          <a href="index.html?seccion=tecnologia">Tecnología</a>
+          <a href="index.html?seccion=ambiente">Ambiente</a>
+          <a href="index.html?seccion=salud">Salud</a>
+          <a href="index.html?seccion=otra">Otra</a>
+          <a href="index.html?seccion=opinion">Opinión</a>
+        </nav>
+        <form class="search-form" data-local-search="true" role="search">
+          <label class="visually-hidden" for="site-search">Buscar noticias</label>
+          <input id="site-search" name="q" type="search" placeholder="Buscar noticias…" autocomplete="off">
+          <button type="submit" aria-label="Buscar">⌕</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido" class="shell">
+    <section class="category-view" id="category-view" aria-labelledby="category-title" hidden>
+      <div class="section-heading">
+        <div><span class="eyebrow">Sección</span><h1 id="category-title"></h1></div>
+        <a class="text-link" href="index.html">Ver todas las noticias <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="category-empty" id="category-empty" role="status" hidden></p>
+      <div class="news-grid" id="category-news-grid"></div>
+    </section>
+
+    <div class="section-kicker" id="ultima-hora">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span>Selección del día</span>
+      <span class="kicker-rule"></span>
+      <time datetime="2026-12-12">Selección revisada · 12 dic 2026</time>
+    </div>
+
+    <section class="lead-grid" aria-labelledby="lead-title">
+      <!-- CONTENIDO EDITABLE: reemplaza titular, resumen, fecha e imagen por la noticia principal. -->
+      <article class="lead-story" data-category="tecnologia" data-category-story>
+        <a class="lead-image image-link" href="article.html" aria-label="Leer: NASA prueba tecnologías para construir hábitats en la Luna y Marte">
+          <img src="https://intn24.lalr.co/cms/2026/12/11111059/La-NASA-anuncia-avances-en-tecnologias-para-construir-habitats-de-larga-duracion-en-la-Luna-y-Marte-Foto-NASA.jpg?w=1400" alt="Ilustración de la NASA relacionada con tecnologías para hábitats espaciales" fetchpriority="high">
+          <span class="image-credit">Foto: NASA · vía NTN24</span>
+        </a>
+        <div class="lead-copy">
+          <span class="category-label">Tecnología · Ciencia</span>
+          <h1 id="lead-title"><a href="article.html">NASA prueba tecnologías para construir hábitats en la Luna y Marte</a></h1>
+          <p class="story-summary">Experimentos en la Estación Espacial Internacional evalúan ensamblaje autónomo, fabricación de materiales y soldadura robótica para futuras misiones.</p>
+          <div class="byline">
+            <span><strong>Resumen editorial</strong></span>
+            <span aria-hidden="true">·</span>
+            <time datetime="2026-12-11">11 dic 2026</time>
+          </div>
+          <span class="story-source">Fuente e imagen: <a href="https://www.ntn24.com/noticias-ciencia-y-tecnologia/la-nasa-anuncia-avances-en-tecnologias-para-construir-habitats-de-larga-duracion-en-la-luna-y-marte-estos-son-los-resultados-673006" target="_blank" rel="noopener noreferrer">NTN24</a> · crédito fotográfico: NASA</span>
+          <a class="text-link" href="article.html">Leer el resumen <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+
+      <aside class="latest-panel" aria-labelledby="latest-title">
+        <div class="panel-heading">
+          <h2 id="latest-title">Selección reciente</h2>
+        </div>
+        <article class="latest-item" data-category="nacional" data-category-story>
+          <time datetime="2026-12-12">12 dic</time>
+          <div id="nacional"><span class="category-label">Nacional</span><h3><a href="https://www.radiofeyalegrianoticias.com/resurgen-denuncias-de-agresiones-a-trabajadores-y-confrontacion-politica/" target="_blank" rel="noopener noreferrer">Trabajadores de Ferrominera denuncian agresiones durante su cautiverio</a></h3></div>
+        </article>
+        <article class="latest-item" data-category="economia" data-category-story>
+          <time datetime="2026-12-12">12 dic</time>
+          <div id="economia"><span class="category-label">Economía</span><h3><a href="https://www.radiofeyalegrianoticias.com/bid-aprueba-prestamo-a-venezuela-por-2-870-millones-de-dolares/" target="_blank" rel="noopener noreferrer">El BID aprueba un préstamo de 2.870 millones de dólares para Venezuela</a></h3></div>
+        </article>
+        <a class="text-link latest-more" href="#recientes">Ver noticias seleccionadas <span aria-hidden="true">→</span></a>
+      </aside>
+    </section>
+
+    <div class="search-status" aria-live="polite" role="status"></div>
+    <p class="editorial-message" id="local-news-status" role="status" hidden></p>
+
+    <section class="content-section" id="recientes" aria-labelledby="recent-title">
+      <div class="section-heading">
+        <div><span class="eyebrow">Lo que está pasando</span><h2 id="recent-title">Noticias recientes</h2></div>
+        <a class="text-link" href="index.html?seccion=nacional">Explorar secciones <span aria-hidden="true">→</span></a>
+      </div>
+      <!-- CONTENIDO EDITABLE: duplica una tarjeta .news-card para agregar noticias recientes. -->
+      <div class="news-grid">
+        <div class="local-news-list" id="local-news-list" aria-live="polite"></div>
+        <!-- NOTICIAS DE PRUEBA: eliminar o reemplazar estas tarjetas al terminar las pruebas. -->
+        <article class="news-card" id="demo-prueba-nacional" data-category="nacional" data-category-story>
+          <div class="card-copy"><span class="category-label">Nacional · Prueba</span><h3><a href="https://elpitazo.net/ultimas-noticias/psicodata-y-caritas-venezuela-lanzan-la-campana-hoy-la-guaira-es-belen/" target="_blank" rel="noopener noreferrer">Psicodata y Cáritas impulsan una campaña de acompañamiento en La Guaira</a></h3><p>La iniciativa promueve apoyo emocional a personas en duelo e incluye actividades comunitarias y un manual gratuito de orientación.</p><time datetime="2026-12-12">12 dic 2026</time><span class="story-source">Prueba · Fuente: <a href="https://elpitazo.net/ultimas-noticias/psicodata-y-caritas-venezuela-lanzan-la-campana-hoy-la-guaira-es-belen/" target="_blank" rel="noopener noreferrer">El Pitazo</a></span></div>
+        </article>
+        <article class="news-card" id="demo-prueba-economia" data-category="economia" data-category-story>
+          <div class="card-copy"><span class="category-label">Economía · Prueba</span><h3><a href="https://www.descifrado.com/2026/12/12/consecomercio-proyecta-que-la-economia-venezolana-cerrara-2026-con-un-crecimiento-promedio-de-6/" target="_blank" rel="noopener noreferrer">Consecomercio estima un crecimiento económico promedio de 6 % para 2026</a></h3><p>La cifra es una proyección del gremio comercial, no un resultado económico definitivo; su representante también señaló obstáculos para el sector.</p><time datetime="2026-12-12">12 dic 2026</time><span class="story-source">Prueba · Fuente: <a href="https://www.descifrado.com/2026/12/12/consecomercio-proyecta-que-la-economia-venezolana-cerrara-2026-con-un-crecimiento-promedio-de-6/" target="_blank" rel="noopener noreferrer">Descifrado</a></span></div>
+        </article>
+        <article class="news-card" id="demo-prueba-cultura" data-category="cultura" data-category-story>
+          <div class="card-copy"><span class="category-label">Cultura · Prueba</span><h3><a href="https://mundour.com/2026/12/12/chuao-recibe-premio-internacional-como-mejor-pueblo-turistico-2026/" target="_blank" rel="noopener noreferrer">Chuao recibe reconocimiento internacional como pueblo turístico</a></h3><p>Mundo UR reporta que la localidad aragüeña fue distinguida en los premios Best Tourism Villages 2026 de ONU Turismo.</p><time datetime="2026-12-12">12 dic 2026</time><span class="story-source">Prueba · Fuente: <a href="https://mundour.com/2026/12/12/chuao-recibe-premio-internacional-como-mejor-pueblo-turistico-2026/" target="_blank" rel="noopener noreferrer">Mundo UR</a></span></div>
+        </article>
+        <article class="news-card" id="demo-prueba-tecnologia" data-category="tecnologia" data-category-story>
+          <div class="card-copy"><span class="category-label">Tecnología · Prueba</span><h3><a href="https://noticialdia.com/al-dia/alcaldia-de-maracaibo-recibio-autobus-de-siemens-con-tecnologia-de-vanguardia/" target="_blank" rel="noopener noreferrer">Un autobús interactivo de Siemens cierra su recorrido nacional en Maracaibo</a></h3><p>La unidad móvil presentó tecnologías de electrificación, automatización y protección digital durante una visita a empresas de la ciudad; no se trata de una compra municipal.</p><time datetime="2026-12-12">12 dic 2026</time><span class="story-source">Prueba · Fuente: <a href="https://noticialdia.com/al-dia/alcaldia-de-maracaibo-recibio-autobus-de-siemens-con-tecnologia-de-vanguardia/" target="_blank" rel="noopener noreferrer">Noticia al Día</a></span></div>
+        </article>
+        <article class="news-card" id="tecnologia" data-category="tecnologia" data-category-story data-search="inteligencia artificial legal Lexpad documentos Colombia diciembre 2026">
+          <a class="card-image image-link" href="https://www.ntn24.com/noticias-ciencia-y-tecnologia/lanzan-plataforma-ia-para-el-sector-legal-asi-es-como-conectaria-documentos-normas-y-decisiones-673175" target="_blank" rel="noopener noreferrer"><img src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&amp;fit=crop&amp;w=700&amp;q=80" alt="Profesional trabajando con documentos en una oficina" loading="lazy"></a>
+          <div class="card-copy"><span class="category-label">Tecnología · Inteligencia artificial</span><h3><a href="https://www.ntn24.com/noticias-ciencia-y-tecnologia/lanzan-plataforma-ia-para-el-sector-legal-asi-es-como-conectaria-documentos-normas-y-decisiones-673175" target="_blank" rel="noopener noreferrer">Presentan en Colombia una plataforma de IA para el sector legal</a></h3><p>La herramienta busca relacionar documentos internos con normas y jurisprudencia; su adopción también plantea retos de seguridad y confiabilidad.</p><time datetime="2026-12-11">11 dic 2026</time></div>
+        </article>
+        <article class="news-card" id="cultura" data-category="cultura" data-category-story data-search="artesanía wayúu Maracaibo cultura familiar diciembre 2026">
+          <div class="card-copy"><span class="category-label">Cultura · Zulia</span><h3><a href="https://www.radiofeyalegrianoticias.com/de-la-guajira-a-maracaibo-entre-hilos-mantas-y-ceramica-el-recorrido-de-maria-chiquinquira-perozo/" target="_blank" rel="noopener noreferrer">Una artesana wayúu transmite su oficio familiar en Maracaibo</a></h3><p>María Chiquinquirá Perozo mantiene un trabajo artesanal aprendido en su familia y comparte técnicas de tejido y cerámica.</p><time datetime="2026-12-09">9 dic 2026</time></div>
+        </article>
+        <article class="news-card" data-category="ambiente" data-category-story data-search="Lago de Maracaibo dragado ambiente sedimentos pesca diciembre 2026">
+          <a class="card-image image-link" href="https://www.radiofeyalegrianoticias.com/se-puede-reactivar-la-produccion-petrolera-sin-agravar-la-crisis-ambiental-del-lago-de-maracaibo/" target="_blank" rel="noopener noreferrer"><img src="https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&amp;fit=crop&amp;w=700&amp;q=80" alt="Agua de un lago, imagen ilustrativa" loading="lazy"></a>
+          <div class="card-copy"><span class="category-label">Ambiente · Lago de Maracaibo</span><h3><a href="https://www.radiofeyalegrianoticias.com/se-puede-reactivar-la-produccion-petrolera-sin-agravar-la-crisis-ambiental-del-lago-de-maracaibo/" target="_blank" rel="noopener noreferrer">Advierten posibles riesgos ambientales por el dragado del Lago de Maracaibo</a></h3><p>Organizaciones señalan que una intervención debe evaluar sus efectos en sedimentos, pesca y comunidades costeras.</p><time datetime="2026-12-09">9 dic 2026</time></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="lower-grid">
+      <div class="content-section" id="deportes" aria-labelledby="sports-title">
+        <div class="section-heading compact-heading"><div><span class="eyebrow">Prueba · Deportes</span><h2 id="sports-title">Deportes</h2></div></div>
+        <article class="news-card" id="demo-prueba-deportes" data-category="deportes" data-category-story>
+          <div class="card-copy"><span class="category-label">Deportes · Previa de prueba</span><h3><a href="https://radiomundial.com.ve/carabobo-y-tachira-definen-la-corona-absoluta-de-2026-en-valencia/" target="_blank" rel="noopener noreferrer">Carabobo y Táchira buscan definir la corona del fútbol venezolano</a></h3><p>La previa de YVKE Mundial señala que Carabobo llega con ventaja de 1-0 para la final de vuelta, prevista en Valencia el 12 de diciembre.</p><time datetime="2026-12-12">12 dic 2026 · previa</time><span class="story-source">Prueba · Fuente: <a href="https://radiomundial.com.ve/carabobo-y-tachira-definen-la-corona-absoluta-de-2026-en-valencia/" target="_blank" rel="noopener noreferrer">YVKE Mundial</a></span></div>
+        </article>
+        <section class="content-section" id="mundo" aria-labelledby="world-title">
+          <div class="section-heading compact-heading"><div><span class="eyebrow">Prueba · Mundo</span><h2 id="world-title">Mundo</h2></div></div>
+          <article class="news-card" id="demo-prueba-mundo" data-category="mundo" data-category-story>
+            <div class="card-copy"><span class="category-label">Mundo · Prueba</span><h3><a href="https://www.bbc.com/news/articles/c6vg2xje8mz2o" target="_blank" rel="noopener noreferrer">Explosión en una fábrica de Serbia deja al menos 11 muertos, informa la BBC</a></h3><p>La BBC reporta más de 1.700 personas heridas tras varias detonaciones cerca de Belgrado; las autoridades investigan la causa y las cifras pueden cambiar.</p><time datetime="2026-12-12">12 dic 2026</time><span class="story-source">Prueba · Fuente: <a href="https://www.bbc.com/news/articles/c6vg2xje8mz2o" target="_blank" rel="noopener noreferrer">BBC</a></span></div>
+          </article>
+        </section>
+      </div>
+      <aside class="most-read" aria-labelledby="most-read-title">
+        <div class="section-heading compact-heading"><div><span class="eyebrow">En preparación</span><h2 id="most-read-title">Lo más leído</h2></div></div>
+        <p class="editorial-placeholder">El ranking se activará al conectar métricas reales de lectura. No mostramos cifras simuladas.</p>
+        <article class="opinion-note" id="opinion">
+          <span class="category-label">Opinión</span>
+          <h3>Espacio para columnas firmadas</h3>
+          <p>Antes de publicar una opinión, agrega autoría, fecha, declaración de intereses y contexto editorial.</p>
+        </article>
+      </aside>
+    </section>
+
+    <section class="newsletter" id="boletin" aria-labelledby="newsletter-title">
+      <div class="newsletter-copy"><span class="eyebrow">Un resumen, cada mañana</span><h2 id="newsletter-title">Las noticias importantes, directo a tu correo.</h2><p>Un boletín breve para empezar el día informado. Esta versión de demostración no guarda ni envía datos.</p></div>
+      <form class="newsletter-form">
+        <label class="visually-hidden" for="email">Tu correo electrónico</label>
+        <input id="email" name="email" type="email" placeholder="Tu correo electrónico" required>
+        <button class="button button-light" type="submit">Quiero recibirlo <span aria-hidden="true">→</span></button>
+        <p class="newsletter-status" aria-live="polite" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-main">
+      <div class="footer-brand"><a class="brand brand-inverted" href="index.html" aria-label="Flash Noticioso, portada"><img class="brand-logo" src="assets/flash-noticioso-logo-azul-noche.png" alt="Flash Noticioso"></a><p>Información clara para entender lo que pasa.</p></div>
+      <div class="footer-links"><h2>Secciones</h2><a href="index.html#ultima-hora">Última hora</a><a href="index.html?seccion=nacional">Nacional</a><a href="index.html?seccion=mundo">Mundo</a><a href="index.html?seccion=cultura">Cultura</a><a href="index.html?seccion=economia">Economía</a><a href="index.html?seccion=deportes">Deportes</a><a href="index.html?seccion=tecnologia">Tecnología</a><a href="index.html?seccion=ambiente">Ambiente</a><a href="index.html?seccion=salud">Salud</a><a href="index.html?seccion=otra">Otra</a></div>
+      <div class="footer-links"><h2>El medio</h2><span class="footer-link-placeholder">Quiénes somos · próximamente</span><span class="footer-link-placeholder">Contacto · próximamente</span><span class="footer-link-placeholder">Política de privacidad · en preparación</span><span class="footer-link-placeholder">Correcciones · próximamente</span><a href="README.md">Guía para editar artículos</a></div>
+      <div class="footer-links channel-links" id="channel-links" hidden>
+        <h2>Síguenos</h2>
+        <p class="channel-load-status" id="channel-load-status" role="status" aria-live="polite" hidden></p>
+        <p class="channel-invite" id="channel-invite"></p>
+        <div class="channel-link-list" id="channel-link-list"></div>
+      </div>
+    </div>
+    <div class="footer-bottom"><div class="shell"><span>© 2026 Flash Noticioso · Sitio de demostración</span><span>Hecho para informar, con responsabilidad.</span></div></div>
+  </footer>
+</body>
+</html>
