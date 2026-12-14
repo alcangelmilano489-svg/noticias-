@@ -740,6 +740,32 @@
       setStatus(message, "Edición cancelada.", false);
     });
 
+    const sendBoletinButton = document.querySelector("#send-boletin");
+    if (sendBoletinButton) {
+      sendBoletinButton.addEventListener("click", async () => {
+        if (!editorSession) {
+          setStatus(message, "Inicia sesión con tu usuario editorial para enviar el boletín.", true);
+          message.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+        sendBoletinButton.disabled = true;
+        setStatus(message, "Enviando boletín a los suscriptores…", false);
+        try {
+          const result = await dataStore.newsletter.send();
+          const sent = result && typeof result.sent === "number" ? result.sent : 0;
+          const failed = result && typeof result.failed === "number" ? result.failed : 0;
+          setStatus(message, `Boletín enviado: ${sent} suscriptor${sent === 1 ? "" : "es"}${failed ? ` (${failed} con error)` : ""}.`, failed === 0);
+          if (failed > 0) setStatus(message, `Boletín enviado a ${sent} suscriptores; ${failed} correos fallaron.`, true);
+        } catch (error) {
+          console.error("No se pudo enviar el boletín.", error);
+          setStatus(message, error.message, true);
+        } finally {
+          sendBoletinButton.disabled = false;
+          message.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
+    }
+
     list.addEventListener("click", async (event) => {
       const button = event.target.closest("button[data-action]");
       if (!button) return;

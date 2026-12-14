@@ -457,6 +457,14 @@
     return true;
   }
 
+  async function sendNewsletter() {
+    const { data, error } = await getCloudClient().functions.invoke("enviar-boletin", { body: {} });
+    if (error) {
+      throw new Error(`No se pudo enviar el boletín: ${error.message}. Verifica que la función enviar-boletin esté desplegada y los secretos RESEND_API_KEY, BOLETIN_FROM y SITE_URL estén configurados en Supabase.`);
+    }
+    return data;
+  }
+
   function subscribeToChannelChanges(callback, onError) {
     return getCloudClient()
       .channel("flash-noticioso-site-channels")
@@ -518,6 +526,7 @@
     }),
     newsletter: Object.freeze({
       subscribe: subscribeNewsletter,
+      send: sendNewsletter,
     }),
     channels: Object.freeze({
       readPublished: readPublishedChannels,

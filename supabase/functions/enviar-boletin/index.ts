@@ -1,0 +1,118 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const resendKey = Deno.env.get("RESEND_API_KEY") || "";
+  const from = Deno.env.get("BOLETIN_FROM") || "Flash Noticioso <boletin@example.com>";
+  const siteUrl = (Deno.env.get("SITE_URL") || "").replace(/\/$/, "");
+
+  if (!resendKey) {
+    return json({ error: "Falta configurar RESEND_API_KEY en los secretos de Edge Functions." }, 500);
+  }
+  if (!siteUrl) {
+    return json({ error: "Falta configurar SITE_URL (URL pública del sitio) en los secretos de Edge Functions." }, 500);
+  }
+
+  const authHeader = req.headers.get("Authorization") || "";
+  const userClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser();
+  if (userError || !userData.user) {
+    return json({ error: "Debes iniciar sesión como editor para enviar el boletín." }, 401);
+  }
+
+  const admin = createClient(supabaseUrl, serviceKey);
+  const { data: rows, error: newsError } = await admin
+    .from("noticias")
+    .select("data")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (newsError) {
+    return json({ error: `No se pudieron leer las noticias: ${newsError.message}` }, 500);
+  }
+
+  const published = (rows || [])
+    .map((row) => row.data)
+    .filter((article) => article && article.status === "published")
+    .slice(0, 5);
+  if (!published.length) {
+    return json({ error: "No hay noticias publicadas para incluir en el boletín." }, 400);
+  }
+
+  const { data: subscribers, error: subsError } = await admin
+    .from("boletin_suscriptores")
+    .select("email");
+  if (subsError) {
+    return json({ error: `No se pudieron leer los suscriptores: ${subsError.message}` }, 500);
+  }
+  const emails = (subscribers || [])
+    .map((row) => String(row.email || "").trim().toLowerCase())
+    .filter((email) => email.includes("@"));
+  if (!emails.length) {
+    return json({ error: "Todavía no hay suscriptores registrados." }, 400);
+  }
+
+  const items = published
+    .map((article) => {
+      const href = `${siteUrl}/article.html?id=${encodeURIComponent(article.id)}`;
+      const summary = article.summary ? `<p style="margin:4px 0 0;color:#444">${escapeHtml(article.summary)}</p>` : "";
+      return `<li style="margin:0 0 14px"><span style="color:#17456b;font-weight:bold">${escapeHtml(article.category || "")}</span><br><a href="${href}" style="color:#111;font-size:17px;font-weight:bold;text-decoration:none">${escapeHtml(article.title || "")}</a>${summary}</li>`;
+    })
+    .join("");
+
+  const html = `<!doctype html><html lang="es"><body style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:16px;color:#111">
+<h1 style="color:#17456b;margin-bottom:4px">Flash Noticioso</h1>
+<p style="color:#555;margin-top:0">Resumen de las últimas noticias publicadas.</p>
+<ul style="list-style:none;padding:0">${items}</ul>
+<p style="color:#888;font-size:12px">Recibiste este boletín porque te suscribiste en ${escapeHtml(siteUrl)}. Para cancelar tu suscripción, responde a este correo.</p>
+</body></html>`;
+
+  let sent = 0;
+  const failures: string[] = [];
+  for (const email of emails) {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [email],
+        subject: `Flash Noticioso: ${published[0].title || "últimas noticias"}`,
+        html,
+      }),
+    });
+    if (response.ok) sent += 1;
+    else failures.push(email);
+  }
+
+  return json({ sent, failed: failures.length, failures });
+});
