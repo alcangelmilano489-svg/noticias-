@@ -171,9 +171,19 @@ const newsletterForm = document.querySelector(".newsletter-form");
 const newsletterStatus = document.querySelector(".newsletter-status");
 
 if (newsletterForm && newsletterStatus) {
-  newsletterForm.addEventListener("submit", (event) => {
+  newsletterForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    newsletterStatus.textContent = "Gracias. La suscripción estará disponible cuando conectemos el servicio de boletín.";
-    newsletterForm.reset();
+    const emailInput = newsletterForm.querySelector('input[name="email"]');
+    const email = emailInput ? emailInput.value : "";
+    newsletterStatus.textContent = "Guardando tu suscripción…";
+    try {
+      await window.FlashNoticiosoDB.newsletter.subscribe(email);
+      newsletterStatus.textContent = "¡Gracias por suscribirte! Recibirás el boletín de Flash Noticioso en tu correo.";
+      newsletterForm.reset();
+    } catch (error) {
+      newsletterStatus.textContent = error && error.code === "already-subscribed"
+        ? error.message
+        : `No se pudo completar la suscripción: ${error.message}`;
+    }
   });
 }

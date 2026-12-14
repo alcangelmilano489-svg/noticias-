@@ -156,14 +156,14 @@ drop policy if exists "noticias-media insert" on storage.objects;
 create policy "noticias-media insert"
   on storage.objects
   for insert
-  to anon, authenticated
+  to authenticated
   with check (bucket_id = 'noticias-media');
 
 drop policy if exists "noticias-media update" on storage.objects;
 create policy "noticias-media update"
   on storage.objects
   for update
-  to anon, authenticated
+  to authenticated
   using (bucket_id = 'noticias-media')
   with check (bucket_id = 'noticias-media');
 
@@ -171,7 +171,7 @@ drop policy if exists "noticias-media delete" on storage.objects;
 create policy "noticias-media delete"
   on storage.objects
   for delete
-  to anon, authenticated
+  to authenticated
   using (bucket_id = 'noticias-media');
 
 alter table public.noticias enable row level security;
@@ -186,12 +186,13 @@ create policy "Anyone can read noticias"
   using (true);
 
 drop policy if exists "Anyone can write noticias" on public.noticias;
-create policy "Anyone can write noticias"
+drop policy if exists "Solo el editor puede escribir noticias" on public.noticias;
+create policy "Solo el editor puede escribir noticias"
   on public.noticias
   for all
-  to anon, authenticated
-  using (true)
-  with check (true);
+  to authenticated
+  using ((select auth.uid()) is not null)
+  with check ((select auth.uid()) is not null);
 
 do $$
 begin
@@ -220,6 +221,23 @@ begin
   end if;
 end
 $$;
+
+create table if not exists public.boletin_suscriptores (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique check (position('@' in email) > 1),
+  created_at timestamptz not null default now()
+);
+
+alter table public.boletin_suscriptores enable row level security;
+
+grant insert on public.boletin_suscriptores to anon, authenticated;
+
+drop policy if exists "Anyone can subscribe to the newsletter" on public.boletin_suscriptores;
+create policy "Anyone can subscribe to the newsletter"
+  on public.boletin_suscriptores
+  for insert
+  to anon, authenticated
+  with check (position('@' in email) > 1);
 
 -- Recargar el caché de esquema de PostgREST tras estos cambios.
 notify pgrst, 'reload schema';

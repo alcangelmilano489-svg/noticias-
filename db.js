@@ -438,6 +438,25 @@
     return getCloudClient().auth.onAuthStateChange((_event, session) => callback(session));
   }
 
+  async function subscribeNewsletter(email) {
+    const normalized = String(email || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+      throw new Error("Escribe un correo electrónico válido para suscribirte.");
+    }
+    const { error } = await getCloudClient()
+      .from("boletin_suscriptores")
+      .insert({ email: normalized });
+    if (error) {
+      if (error.code === "23505") {
+        const duplicate = new Error("Este correo ya está suscrito al boletín.");
+        duplicate.code = "already-subscribed";
+        throw duplicate;
+      }
+      throw new Error(`No se pudo guardar la suscripción: ${error.message}`);
+    }
+    return true;
+  }
+
   function subscribeToChannelChanges(callback, onError) {
     return getCloudClient()
       .channel("flash-noticioso-site-channels")
@@ -496,6 +515,9 @@
       onStateChange: onAuthStateChange,
       signIn,
       signOut,
+    }),
+    newsletter: Object.freeze({
+      subscribe: subscribeNewsletter,
     }),
     channels: Object.freeze({
       readPublished: readPublishedChannels,

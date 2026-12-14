@@ -567,6 +567,27 @@
     const currentMedia = document.querySelector("#current-media");
     const formTitle = document.querySelector("#editor-form-title");
     let editingArticle = null;
+    let editorSession = null;
+    const lockedNote = document.querySelector("#editor-locked");
+    const newsPanel = document.querySelector("#editor-news-panel");
+    const postsPanel = document.querySelector("#editor-posts-panel");
+
+    function applyEditorGate(session) {
+      editorSession = session;
+      const signedIn = Boolean(session && session.user);
+      if (newsPanel) newsPanel.hidden = !signedIn;
+      if (postsPanel) postsPanel.hidden = !signedIn;
+      if (lockedNote) lockedNote.hidden = signedIn;
+    }
+
+    try {
+      dataStore.auth.onStateChange(applyEditorGate);
+      dataStore.auth.getSession()
+        .then(applyEditorGate)
+        .catch(() => applyEditorGate(null));
+    } catch (_error) {
+      applyEditorGate(null);
+    }
 
     const field = (name) => form.elements.namedItem(name);
 
@@ -648,6 +669,10 @@
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (!editorSession) {
+        setStatus(message, "Inicia sesión con tu usuario editorial para crear o publicar noticias.", true);
+        return;
+      }
       const intent = event.submitter ? event.submitter.value : "draft";
       const title = field("title").value.trim();
       const category = field("category").value;
