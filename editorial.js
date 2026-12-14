@@ -172,11 +172,17 @@
   }
 
   function assetUrl(asset) {
-    if (!asset || !(asset.blob instanceof Blob)) return "";
-    if (!objectUrls.has(asset.blob)) {
-      objectUrls.set(asset.blob, URL.createObjectURL(asset.blob));
+    if (!asset) return "";
+    if (asset.blob instanceof Blob) {
+      if (!objectUrls.has(asset.blob)) {
+        objectUrls.set(asset.blob, URL.createObjectURL(asset.blob));
+      }
+      return objectUrls.get(asset.blob);
     }
-    return objectUrls.get(asset.blob);
+    // En otros dispositivos no hay Blob local: la foto/video vive en
+    // Supabase Storage y se usa su URL pública.
+    if (typeof asset.url === "string" && /^https?:\/\//i.test(asset.url)) return asset.url;
+    return "";
   }
 
   function articleHref(article) {
@@ -281,8 +287,8 @@
       list.replaceChildren(...published.map(createNewsCard));
       window.dispatchEvent(new Event("local-news-updated"));
     } catch (error) {
-      console.error("No se pudieron cargar las noticias locales.", error);
-      setStatus(status, `No se pudieron cargar las noticias locales: ${error.message}`, true);
+      console.error("No se pudieron cargar las noticias.", error);
+      setStatus(status, `No se pudieron cargar las noticias: ${error.message}`, true);
     } finally {
       articlesRefreshInFlight = false;
       if (articlesRefreshQueued) {
@@ -620,7 +626,7 @@
     async function editArticle(id) {
       const article = await dataStore.articles.get(id);
       if (!article) {
-        setStatus(message, "Esta noticia ya no existe en el almacenamiento local.", true);
+        setStatus(message, "Esta noticia ya no existe en la nube ni en este dispositivo.", true);
         return;
       }
       editingArticle = article;

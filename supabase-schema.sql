@@ -62,14 +62,117 @@ create policy "Editors can read their own access row"
   to authenticated
   using (user_id = (select auth.uid()));
 
+-- ============================================================
+-- Tabla de noticias (noticias publicadas desde el panel editorial)
+-- La página guarda cada noticia completa en la columna jsonb `data`.
+-- OJO: si la tabla se creó a mano en el Table Editor (id bigint
+-- autoincremental, columnas titulo/contenido/...), la migración de
+-- abajo la corrige: convierte `id` a text y elimina las columnas que
+-- la página no usa. Es segura de ejecutar varias veces; si la tabla
+-- ya tiene la forma correcta, no cambia nada.
+-- ============================================================
+
 create table if not exists public.noticias (
   id text primary key,
-  data jsonb not null,
+  data jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
 
+-- 1) Si `id` es bigint (autoincremental) u otro tipo, convertirlo a text.
+do $$
+declare
+  v_type text;
+begin
+  select udt_name into v_type
+  from information_schema.columns
+  where table_schema = 'public'
+    and table_name = 'noticias'
+    and column_name = 'id';
+
+  if v_type is not null and v_type <> 'text' then
+    execute 'alter table public.noticias alter column id drop identity if exists';
+    execute 'alter table public.noticias alter column id drop default';
+    execute 'alter table public.noticias alter column id type text using id::text';
+  end if;
+end
+$$;
+
+-- 2) Columnas canónicas con valores por defecto.
 alter table public.noticias add column if not exists data jsonb;
 alter table public.noticias add column if not exists created_at timestamptz not null default now();
+
+update public.noticias set data = '{}'::jsonb where data is null;
+alter table public.noticias alter column data set default '{}'::jsonb;
+alter table public.noticias alter column data set not null;
+alter table public.noticias alter column created_at set default now();
+
+-- 3) Quitar las columnas de la tabla creada a mano (titulo, contenido,
+--    resumen, categoria, tipo_media, imagen_url, video_url, media_urls,
+--    fecha_publicacion...). La página no las usa: todo va en `data`.
+do $$
+declare
+  v_column text;
+begin
+  for v_column in
+    select column_name
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'noticias'
+      and column_name not in ('id', 'data', 'created_at')
+  loop
+    execute format('alter table public.noticias drop column %I cascade', v_column);
+  end loop;
+end
+$$;
+
+-- 4) Garantizar la clave primaria sobre `id`.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.noticias'::regclass
+      and contype = 'p'
+  ) then
+    alter table public.noticias add primary key (id);
+  end if;
+end
+$$;
+
+-- 5) Bucket público para las fotos y videos de las noticias.
+--    Sin este bucket, las imágenes solo existirían en el dispositivo
+--    que las subió; con bucket, cualquier visitante las ve.
+insert into storage.buckets (id, name, public)
+values ('noticias-media', 'noticias-media', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "noticias-media public read" on storage.objects;
+create policy "noticias-media public read"
+  on storage.objects
+  for select
+  to anon, authenticated
+  using (bucket_id = 'noticias-media');
+
+drop policy if exists "noticias-media insert" on storage.objects;
+create policy "noticias-media insert"
+  on storage.objects
+  for insert
+  to anon, authenticated
+  with check (bucket_id = 'noticias-media');
+
+drop policy if exists "noticias-media update" on storage.objects;
+create policy "noticias-media update"
+  on storage.objects
+  for update
+  to anon, authenticated
+  using (bucket_id = 'noticias-media')
+  with check (bucket_id = 'noticias-media');
+
+drop policy if exists "noticias-media delete" on storage.objects;
+create policy "noticias-media delete"
+  on storage.objects
+  for delete
+  to anon, authenticated
+  using (bucket_id = 'noticias-media');
 
 alter table public.noticias enable row level security;
 
@@ -117,3 +220,6 @@ begin
   end if;
 end
 $$;
+
+-- Recargar el caché de esquema de PostgREST tras estos cambios.
+notify pgrst, 'reload schema';

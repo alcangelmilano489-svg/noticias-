@@ -36,22 +36,61 @@
     }
   }
 
+  // Bucket público de Supabase Storage donde viven las fotos y videos de
+  // las noticias. Sin bucket, esos archivos solo existirían en el navegador
+  // que los subió; en la columna jsonb solo cabe guardar la URL pública.
+  const MEDIA_BUCKET = "noticias-media";
+
   function sanitizeAsset(asset) {
     if (!asset || typeof asset !== "object") return null;
-    return { name: asset.name || "", type: asset.type || "" };
+    return {
+      name: asset.name || "",
+      type: asset.type || "",
+      url: typeof asset.url === "string" && /^https?:\/\//i.test(asset.url) ? asset.url : null,
+      path: asset.path || null,
+    };
   }
 
-  // Los Blob/File no son JSON: al guardarlos en la columna jsonb se perderían.
-  // Hacia la nube solo van metadatos; el archivo se conserva en el caché local.
-  function sanitizeArticleForCloud(article) {
+  // Prepara un activo (foto o video) para la nube. Los Blob/File no son
+  // JSON: se suben al bucket y en la nube queda la URL pública. Si el
+  // activo ya viene de la nube (tiene URL y no Blob), se conserva tal cual.
+  async function uploadAssetForCloud(articleId, asset, kind, index) {
+    if (!asset || typeof asset !== "object") return null;
+    if (!(asset.blob instanceof Blob)) return sanitizeAsset(asset);
+
+    const client = getCloudClient();
+    const safeName = String(asset.name || `${kind}-${index}`).replace(/[^\w.\-]+/g, "-") || `${kind}-${index}`;
+    const path = `${articleId}/${Date.now()}-${kind}${index}-${safeName}`;
+    const { error } = await client.storage.from(MEDIA_BUCKET).upload(path, asset.blob, {
+      contentType: asset.type || asset.blob.type || undefined,
+      upsert: true,
+    });
+    if (error) {
+      throw new Error(
+        `No se pudo subir el archivo "${asset.name || kind}" a Supabase Storage: ${error.message}. `
+        + `Verifica que exista el bucket "${MEDIA_BUCKET}" ejecutando supabase-schema.sql en Supabase → SQL Editor.`,
+      );
+    }
+    const { data } = client.storage.from(MEDIA_BUCKET).getPublicUrl(path);
     return {
-      ...article,
-      cover: sanitizeAsset(article.cover),
-      video: sanitizeAsset(article.video),
-      gallery: Array.isArray(article.gallery)
-        ? article.gallery.map(sanitizeAsset).filter(Boolean)
-        : [],
+      name: asset.name || "",
+      type: asset.type || asset.blob.type || "",
+      url: data ? data.publicUrl : null,
+      path,
     };
+  }
+
+  async function sanitizeArticleForCloud(article) {
+    const [cover, video, gallery] = await Promise.all([
+      uploadAssetForCloud(article.id, article.cover, "cover", 0),
+      uploadAssetForCloud(article.id, article.video, "video", 0),
+      Promise.all(
+        (Array.isArray(article.gallery) ? article.gallery : [])
+          .map((item, index) => uploadAssetForCloud(article.id, item, "gallery", index)),
+      ),
+    ]);
+    const { cover: _cover, video: _video, gallery: _gallery, ...rest } = article;
+    return { ...rest, cover, video, gallery: gallery.filter(Boolean) };
   }
 
   function openDatabase() {
@@ -78,6 +117,91 @@
     return databasePromise;
   }
 
+  async function readCachedArticles() {
+    const database = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const request = database.transaction("articles", "readonly").objectStore("articles").getAll();
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error || new Error("No se pudo leer el caché local."));
+    });
+  }
+
+  async function deleteCachedArticle(id) {
+    try {
+      const database = await openDatabase();
+      await new Promise((resolve, reject) => {
+        const transaction = database.transaction("articles", "readwrite");
+        transaction.objectStore("articles").delete(id);
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+      });
+    } catch (_error) {
+      // El caché es solo una copia local; no bloquear la operación principal.
+    }
+  }
+
+  // Registro de noticias borradas desde este navegador. Evita que una copia
+  // vieja en el caché vuelva a subirse a la nube ("resucitar") después de
+  // haber sido eliminada.
+  const deletedStorageKey = `${databaseName}:deleted`;
+
+  function readDeletedIds() {
+    try {
+      const value = window.localStorage.getItem(deletedStorageKey);
+      const parsed = value ? JSON.parse(value) : [];
+      return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []);
+    } catch (_error) {
+      return new Set();
+    }
+  }
+
+  function writeDeletedIds(ids) {
+    try {
+      window.localStorage.setItem(deletedStorageKey, JSON.stringify(Array.from(ids).slice(-500)));
+    } catch (_error) {
+      // Sin almacenamiento local, el registro simplemente no persiste.
+    }
+  }
+
+  function rememberDeletedId(id) {
+    const ids = readDeletedIds();
+    ids.add(id);
+    writeDeletedIds(ids);
+  }
+
+  function forgetDeletedId(id) {
+    const ids = readDeletedIds();
+    if (ids.delete(id)) writeDeletedIds(ids);
+  }
+
+  let lastSyncAttemptAt = 0;
+  let syncInFlight = false;
+
+  // Rescata noticias que solo existen en este navegador (publicadas con una
+  // versión anterior o mientras la nube fallaba): las sube a Supabase, con
+  // sus fotos y videos, una vez por intento. Lo que no se pueda subir se
+  // devuelve para seguir mostrándolo localmente y reintentar después.
+  async function syncPendingArticles(pending) {
+    if (!pending.length || syncInFlight) return pending;
+    if (Date.now() - lastSyncAttemptAt < 60000) return pending;
+    syncInFlight = true;
+    lastSyncAttemptAt = Date.now();
+    const stillPending = [];
+    try {
+      for (const article of pending) {
+        try {
+          await saveArticle(article);
+        } catch (error) {
+          console.warn(`Sincronización pendiente: no se pudo subir "${article.title || article.id}" a Supabase:`, error.message);
+          stillPending.push(article);
+        }
+      }
+      return stillPending;
+    } finally {
+      syncInFlight = false;
+    }
+  }
+
   async function listArticles() {
     try {
       const { data, error } = await getCloudClient()
@@ -87,38 +211,48 @@
 
       if (error) throw error;
       const rows = Array.isArray(data) ? data.map((row) => row.data || row) : [];
+      let cached = [];
       try {
-        const database = await openDatabase();
-        const cached = await new Promise((resolve, reject) => {
-          const request = database.transaction("articles", "readonly").objectStore("articles").getAll();
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error || new Error("No se pudo leer el caché local."));
-        });
-        const cachedById = new Map((cached || []).map((item) => [item.id, item]));
-        rows.forEach((article) => {
-          const local = cachedById.get(article.id);
-          if (!local) return;
-          if ((!article.cover || !article.cover.blob) && local.cover && local.cover.blob instanceof Blob) article.cover = local.cover;
-          if ((!article.video || !article.video.blob) && local.video && local.video.blob instanceof Blob) article.video = local.video;
-          if (Array.isArray(local.gallery) && local.gallery.length && Array.isArray(article.gallery)) {
-            const localBlobs = local.gallery.map((item) => (item && item.blob instanceof Blob ? item.blob : null));
-            article.gallery = article.gallery.map((item, index) => (
-              localBlobs[index] ? { ...item, blob: localBlobs[index] } : item
-            ));
-          }
-        });
+        cached = await readCachedArticles();
       } catch (_cacheError) {
         // La lista de la nube sigue válida aunque el caché local no esté disponible.
       }
-      return rows;
+      if (!cached.length) return rows;
+
+      const cachedById = new Map(cached.map((item) => [item.id, item]));
+      rows.forEach((article) => {
+        const local = cachedById.get(article.id);
+        if (!local) return;
+        if ((!article.cover || !article.cover.blob) && local.cover && local.cover.blob instanceof Blob) article.cover = local.cover;
+        if ((!article.video || !article.video.blob) && local.video && local.video.blob instanceof Blob) article.video = local.video;
+        if (Array.isArray(local.gallery) && local.gallery.length && Array.isArray(article.gallery)) {
+          const localBlobs = local.gallery.map((item) => (item && item.blob instanceof Blob ? item.blob : null));
+          article.gallery = article.gallery.map((item, index) => (
+            localBlobs[index] ? { ...item, blob: localBlobs[index] } : item
+          ));
+        }
+      });
+
+      // Noticias que solo existen en este navegador (p. ej. publicadas desde
+      // el teléfono antes de que la nube funcionara): subirlas ahora. Las
+      // borradas desde aquí no resucitan: se limpian del caché.
+      const deletedIds = readDeletedIds();
+      const cloudIds = new Set(rows.map((article) => article.id));
+      const pending = [];
+      cached.forEach((item) => {
+        if (deletedIds.has(item.id)) {
+          deleteCachedArticle(item.id);
+        } else if (!cloudIds.has(item.id)) {
+          pending.push(item);
+        }
+      });
+      // Incluye también las que acaban de sincronizarse: ya están en la nube
+      // y deben verse de inmediato, sin esperar al próximo sondeo.
+      await syncPendingArticles(pending);
+      return rows.concat(pending);
     } catch (cloudError) {
       console.warn("Leyendo noticias desde caché local:", cloudError.message);
-      const database = await openDatabase();
-      return new Promise((resolve, reject) => {
-        const request = database.transaction("articles", "readonly").objectStore("articles").getAll();
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error || new Error("No se pudieron leer las noticias guardadas."));
-      });
+      return readCachedArticles();
     }
   }
 
@@ -160,17 +294,22 @@
     }
 
     const database = await openDatabase();
-    return new Promise((resolve, reject) => {
+    const local = await new Promise((resolve, reject) => {
       const request = database.transaction("articles", "readonly").objectStore("articles").get(id);
       request.onsuccess = () => resolve(request.result || null);
       request.onerror = () => reject(request.error || new Error("No se pudo abrir esta noticia."));
     });
+    if (local && !readDeletedIds().has(local.id)) {
+      // Solo estaba en este navegador: subirla a la nube en segundo plano.
+      syncPendingArticles([local]).catch(() => {});
+    }
+    return local;
   }
 
   async function saveArticle(article) {
     const payload = {
       id: article.id,
-      data: sanitizeArticleForCloud(article),
+      data: await sanitizeArticleForCloud(article),
       created_at: article.createdAt || article.created_at || new Date().toISOString(),
     };
 
@@ -181,9 +320,16 @@
       .maybeSingle();
 
     if (error) {
-      throw new Error(`No se pudo guardar la noticia en Supabase: ${error.message}`);
+      let detail = error.message;
+      if (error.code === "PGRST205") {
+        detail += " Falta la tabla noticias: ejecuta supabase-schema.sql en Supabase → SQL Editor.";
+      } else if (error.code === "22P02") {
+        detail += " La tabla noticias todavía tiene el id como número: ejecuta supabase-schema.sql en Supabase → SQL Editor para corregirlo.";
+      }
+      throw new Error(`No se pudo guardar la noticia en Supabase: ${detail}`);
     }
 
+    forgetDeletedId(article.id);
     const saved = article;
 
     try {
@@ -212,17 +358,8 @@
       throw new Error(`No se pudo borrar la noticia en Supabase: ${error.message}`);
     }
 
-    try {
-      const database = await openDatabase();
-      await new Promise((resolve, reject) => {
-        const transaction = database.transaction("articles", "readwrite");
-        transaction.objectStore("articles").delete(id);
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-      });
-    } catch (_cacheError) {
-      // Si falla el borrado local, ya se eliminó en Supabase.
-    }
+    rememberDeletedId(id);
+    await deleteCachedArticle(id);
     notifyArticlesChanged();
   }
 

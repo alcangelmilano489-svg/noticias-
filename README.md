@@ -6,17 +6,17 @@ Sitio estático de demostración construido con HTML, CSS y JavaScript, sin proc
 
 Abre `editorial.html` desde el sitio publicado o desde un servidor local. Inicia sesión con el usuario editorial de Supabase para guardar los enlaces de WhatsApp, Instagram, Facebook, YouTube, TikTok, Telegram y otros canales. Al guardar, la configuración se actualiza en la base compartida y la vista pública la consulta para todos los visitantes; los cambios nuevos también se reciben mediante Supabase Realtime.
 
-Las noticias y sus archivos siguen guardándose en IndexedDB de ese navegador; no se sincronizan con otros visitantes. El almacenamiento local puede tener límites; si un archivo es demasiado grande, el editor mostrará el error de guardado.
+Las noticias se guardan en Supabase (tabla `noticias`) y sus fotos y videos en el bucket público `noticias-media` de Supabase Storage; IndexedDB solo es un caché local de cada navegador para verlas rápido y sin conexión. Al abrir el sitio, las noticias que solo existan en el caché local de un dispositivo se suben automáticamente a la nube, así que una noticia publicada desde el teléfono aparece después en la computadora y en cualquier otro dispositivo. El almacenamiento local puede tener límites; si un archivo es demasiado grande, el editor mostrará el error de guardado.
 
 ### Configurar Supabase
 
-1. Abre el proyecto Supabase y ejecuta `supabase-schema.sql` en **SQL Editor**. El script crea la tabla de canales, activa Row Level Security, habilita lectura pública, autoriza únicamente el UUID editorial indicado y añade la tabla a `supabase_realtime`.
+1. Abre el proyecto Supabase y ejecuta `supabase-schema.sql` en **SQL Editor**. El script crea la tabla de canales, activa Row Level Security, habilita lectura pública, autoriza únicamente el UUID editorial indicado y añade la tabla a `supabase_realtime`. También prepara la tabla de noticias: si fue creada a mano en el Table Editor con un `id` numérico (bigint) y columnas como `titulo` o `contenido` — una estructura que la página no puede usar y que hacía que ninguna noticia llegara a la nube — la corrige a `id` de texto con el JSON completo de la noticia, y crea el bucket `noticias-media` para las fotos y videos. Puedes ejecutarlo aunque ya lo hayas corrido antes: es idempotente.
 2. Antes de ejecutar, confirma que el UUID de `site_channel_editors` corresponde al usuario que inicia sesión en **Authentication → Users**. Si cambias de usuario, actualiza el UUID y vuelve a ejecutar el `INSERT`.
 3. `supabase-config.js` contiene la URL del proyecto y la clave `sb_publishable_`. Esa clave es pública y está limitada por las políticas RLS; nunca añadas una clave `service_role` al sitio.
 4. En `editorial.html`, inicia sesión con la cuenta de Supabase ya creada y guarda los canales. No hace falta volver a desplegar Render después de cada cambio.
 5. Si la tabla todavía no existe o RLS rechaza la escritura, el panel muestra el error. El botón **Descargar respaldo JSON** solo crea una copia manual.
 
-La clave pública se configura en `supabase-config.js`; la persistencia de noticias sigue siendo local. Para compartir noticias entre dispositivos se requiere un modelo de datos y permisos separados.
+La clave pública se configura en `supabase-config.js`; las noticias y sus medios se persisten en Supabase (tabla `noticias` + bucket `noticias-media`) y se comparten entre dispositivos.
 
 ## Publicar y actualizar noticias con WordPress
 
