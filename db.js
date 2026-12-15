@@ -528,6 +528,7 @@
       subscribe: subscribeNewsletter,
       send: sendNewsletter,
     }),
+    client: getCloudClient(),
     channels: Object.freeze({
       readPublished: readPublishedChannels,
       readDraft: readChannelDraft,

@@ -571,12 +571,14 @@
     const lockedNote = document.querySelector("#editor-locked");
     const newsPanel = document.querySelector("#editor-news-panel");
     const postsPanel = document.querySelector("#editor-posts-panel");
+    const commentsPanel = document.querySelector("#comments-moderation-panel");
 
     function applyEditorGate(session) {
       editorSession = session;
       const signedIn = Boolean(session && session.user);
       if (newsPanel) newsPanel.hidden = !signedIn;
       if (postsPanel) postsPanel.hidden = !signedIn;
+      if (commentsPanel) commentsPanel.hidden = !signedIn;
       if (lockedNote) lockedNote.hidden = signedIn;
     }
 
@@ -989,5 +991,118 @@
   renderChannelLinks();
   initializeEditor();
   initializeChannelSettings();
+  initializeCommentsModeration();
   startLiveArticleUpdates();
 })();
+
+function initializeCommentsModeration() {
+  const panel = document.querySelector("#comments-moderation-panel");
+  if (!panel) return;
+
+  const list = panel.querySelector("#comments-moderation-list");
+  const empty = panel.querySelector("#comments-moderation-empty");
+  const status = panel.querySelector("#comments-moderation-status");
+  if (!list || !empty || !status) return;
+
+  function formatDate(iso) {
+    const date = new Date(iso);
+    return new Intl.DateTimeFormat("es", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+  }
+
+  function renderCommentItem(comment) {
+    const li = document.createElement("li");
+    li.className = "comment-moderation-item";
+    li.dataset.id = comment.id;
+    li.dataset.approved = comment.aprobado;
+
+    const header = document.createElement("div");
+    header.className = "comment-moderation-header";
+    const autor = document.createElement("strong");
+    autor.className = "comment-autor";
+    autor.textContent = comment.autor;
+    const meta = document.createElement("span");
+    meta.className = "comment-meta";
+    meta.textContent = `${formatDate(comment.creado_en)} · ${comment.noticia_id?.slice(0, 8)}…`;
+    header.append(autor, meta);
+
+    const contenido = document.createElement("p");
+    contenido.className = "comment-contenido";
+    contenido.textContent = comment.contenido;
+
+    const actions = document.createElement("div");
+    actions.className = "comment-moderation-actions";
+
+    if (!comment.aprobado) {
+      const approveBtn = document.createElement("button");
+      approveBtn.type = "button";
+      approveBtn.className = "button button-publish";
+      approveBtn.textContent = "Aprobar";
+      approveBtn.addEventListener("click", () => moderateComment(comment.id, true, approveBtn));
+      actions.append(approveBtn);
+    } else {
+      const unapproveBtn = document.createElement("button");
+      unapproveBtn.type = "button";
+      unapproveBtn.className = "button button-draft";
+      unapproveBtn.textContent = "Desaprobar";
+      unapproveBtn.addEventListener("click", () => moderateComment(comment.id, false, unapproveBtn));
+      actions.append(unapproveBtn);
+    }
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "button button-draft comment-delete";
+    deleteBtn.textContent = "Eliminar";
+    deleteBtn.addEventListener("click", () => deleteComment(comment.id, deleteBtn));
+    actions.append(deleteBtn);
+
+    li.append(header, contenido, actions);
+    return li;
+  }
+
+  async function loadComments() {
+    status.textContent = "Cargando comentarios…";
+    try {
+      const { data, error } = await dataStore.client
+        .from("comentarios")
+        .select("*")
+        .order("creado_en", { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      list.replaceChildren(...(data || []).map(renderCommentItem));
+      empty.hidden = (data || []).length > 0;
+      status.textContent = "";
+    } catch (error) {
+      console.error("No se pudieron cargar los comentarios:", error);
+      status.textContent = `Error: ${error.message}`;
+    }
+  }
+
+  async function moderateComment(id, aprobado, button) {
+    button.disabled = true;
+    try {
+      const { error } = await dataStore.client.from("comentarios").update({ aprobado }).eq("id", id);
+      if (error) throw error;
+      await loadComments();
+    } catch (error) {
+      status.textContent = `Error: ${error.message}`;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function deleteComment(id, button) {
+    if (!window.confirm("¿Eliminar este comentario permanentemente?")) return;
+    button.disabled = true;
+    try {
+      const { error } = await dataStore.client.from("comentarios").delete().eq("id", id);
+      if (error) throw error;
+      await loadComments();
+    } catch (error) {
+      status.textContent = `Error: ${error.message}`;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  loadComments();
+}

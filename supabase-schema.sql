@@ -241,3 +241,78 @@ create policy "Anyone can subscribe to the newsletter"
 
 -- Recargar el caché de esquema de PostgREST tras estos cambios.
 notify pgrst, 'reload schema';
+
+-- ============================================================
+-- Tabla de comentarios (pública, con moderación del editor)
+-- ============================================================
+create table if not exists public.comentarios (
+  id uuid primary key default gen_random_uuid(),
+  noticia_id text not null references public.noticias(id) on delete cascade,
+  autor text not null check (length(autor) between 1 and 80),
+  contenido text not null check (length(contenido) between 1 and 2000),
+  email text check (position('@' in email) > 1),
+  aprobado boolean not null default false,
+  creado_en timestamptz not null default now()
+);
+
+alter table public.comentarios enable row level security;
+
+grant select on public.comentarios to anon, authenticated;
+grant insert on public.comentarios to anon, authenticated;
+grant update, delete on public.comentarios to authenticated;
+
+drop policy if exists "Anyone can read approved comments" on public.comentarios;
+create policy "Anyone can read approved comments"
+  on public.comentarios for select to anon, authenticated
+  using (aprobado = true);
+
+drop policy if exists "Editor can read all comments" on public.comentarios;
+create policy "Editor can read all comments"
+  on public.comentarios for select to authenticated
+  using (true);
+
+drop policy if exists "Anyone can insert comments" on public.comentarios;
+create policy "Anyone can insert comments"
+  on public.comentarios for insert to anon, authenticated
+  with check (true);
+
+drop policy if exists "Editor can moderate comments" on public.comentarios;
+create policy "Editor can moderate comments"
+  on public.comentarios for update to authenticated
+  using (true) with check (true);
+
+drop policy if exists "Editor can delete comments" on public.comentarios;
+create policy "Editor can delete comments"
+  on public.comentarios for delete to authenticated
+  using (true);
+
+create index if not exists idx_comentarios_noticia
+  on public.comentarios (noticia_id, creado_en desc);
+
+-- Trigger: cuando se publica una noticia, dispara la Edge Function del boletín
+create or replace function public.notificar_nueva_publicacion()
+returns trigger language plpgsql as $$
+begin
+  if (TG_OP = 'INSERT' or TG_OP = 'UPDATE') and
+     new.data->>'status' = 'published' and
+     (old.data is null or old.data->>'status' <> 'published') then
+    perform net.http_post(
+      url := current_setting('app.boletin_webhook_url', true) || '/enviar-boletin',
+      headers := '{"Content-Type": "application/json", "Authorization": "Bearer " || current_setting("app.boletin_webhook_secret", true)}'::jsonb,
+      body := jsonb_build_object('trigger', 'auto', 'noticia_id', new.id)::jsonb
+    );
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists trg_notificar_nueva_publicacion on public.noticias;
+create trigger trg_notificar_nueva_publicacion
+after insert or update on public.noticias
+for each row execute function public.notificar_nueva_publicacion();
+
+-- Configura estos valores en Supabase → Database → Settings → Custom Config (o via SQL):
+-- alter system set app.boletin_webhook_url = 'https://TU-PROYECTO.supabase.co/functions/v1';
+-- alter system set app.boletin_webhook_secret = 'TU_SECRETO_COMPARTIDO';
+-- select pg_reload_conf();
+
+notify pgrst, 'reload schema';

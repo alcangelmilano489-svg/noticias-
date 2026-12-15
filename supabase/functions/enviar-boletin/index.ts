@@ -21,63 +21,28 @@ function escapeHtml(value: string) {
     .replaceAll('"', "&quot;");
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
-
-  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  const resendKey = Deno.env.get("RESEND_API_KEY") || "";
-  const from = Deno.env.get("BOLETIN_FROM") || "Flash Noticioso <boletin@example.com>";
-  const siteUrl = (Deno.env.get("SITE_URL") || "").replace(/\/$/, "");
-
-  if (!resendKey) {
-    return json({ error: "Falta configurar RESEND_API_KEY en los secretos de Edge Functions." }, 500);
-  }
-  if (!siteUrl) {
-    return json({ error: "Falta configurar SITE_URL (URL pública del sitio) en los secretos de Edge Functions." }, 500);
-  }
-
-  const authHeader = req.headers.get("Authorization") || "";
-  const userClient = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authHeader } },
-  });
-  const { data: userData, error: userError } = await userClient.auth.getUser();
-  if (userError || !userData.user) {
-    return json({ error: "Debes iniciar sesión como editor para enviar el boletín." }, 401);
-  }
-
-  const admin = createClient(supabaseUrl, serviceKey);
+async function sendNewsletter(admin: any, siteUrl: string, from: string, resendKey: string) {
   const { data: rows, error: newsError } = await admin
     .from("noticias")
     .select("data")
     .order("created_at", { ascending: false })
     .limit(50);
-  if (newsError) {
-    return json({ error: `No se pudieron leer las noticias: ${newsError.message}` }, 500);
-  }
+  if (newsError) throw new Error(`No se pudieron leer las noticias: ${newsError.message}`);
 
   const published = (rows || [])
     .map((row) => row.data)
     .filter((article) => article && article.status === "published")
     .slice(0, 5);
-  if (!published.length) {
-    return json({ error: "No hay noticias publicadas para incluir en el boletín." }, 400);
-  }
+  if (!published.length) throw new Error("No hay noticias publicadas para incluir en el boletín.");
 
   const { data: subscribers, error: subsError } = await admin
     .from("boletin_suscriptores")
     .select("email");
-  if (subsError) {
-    return json({ error: `No se pudieron leer los suscriptores: ${subsError.message}` }, 500);
-  }
+  if (subsError) throw new Error(`No se pudieron leer los suscriptores: ${subsError.message}`);
   const emails = (subscribers || [])
     .map((row) => String(row.email || "").trim().toLowerCase())
     .filter((email) => email.includes("@"));
-  if (!emails.length) {
-    return json({ error: "Todavía no hay suscriptores registrados." }, 400);
-  }
+  if (!emails.length) throw new Error("Todavía no hay suscriptores registrados.");
 
   const items = published
     .map((article) => {
@@ -113,6 +78,45 @@ Deno.serve(async (req) => {
     if (response.ok) sent += 1;
     else failures.push(email);
   }
+  return { sent, failed: failures.length, failures };
+}
 
-  return json({ sent, failed: failures.length, failures });
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const resendKey = Deno.env.get("RESEND_API_KEY") || "";
+  const from = Deno.env.get("BOLETIN_FROM") || "Flash Noticioso <boletin@example.com>";
+  const siteUrl = (Deno.env.get("SITE_URL") || "").replace(/\/$/, "");
+  const webhookSecret = Deno.env.get("BOLETIN_WEBHOOK_SECRET") || "";
+
+  if (!resendKey) return json({ error: "Falta RESEND_API_KEY en secretos." }, 500);
+  if (!siteUrl) return json({ error: "Falta SITE_URL en secretos." }, 500);
+
+  const authHeader = req.headers.get("Authorization") || "";
+  const body = await req.json().catch(() => ({}));
+  const isAutoTrigger = body.trigger === "auto";
+
+  let admin;
+  if (isAutoTrigger) {
+    if (!webhookSecret || authHeader !== `Bearer ${webhookSecret}`) {
+      return json({ error: "Secreto de webhook inválido." }, 401);
+    }
+    admin = createClient(supabaseUrl, serviceKey);
+  } else {
+    const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
+    const { data: userData, error: userError } = await userClient.auth.getUser();
+    if (userError || !userData.user) return json({ error: "Debes iniciar sesión como editor." }, 401);
+    admin = createClient(supabaseUrl, serviceKey);
+  }
+
+  try {
+    const result = await sendNewsletter(admin, siteUrl, from, resendKey);
+    return json(result);
+  } catch (error) {
+    return json({ error: error.message }, 500);
+  }
 });

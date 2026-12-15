@@ -187,3 +187,97 @@ if (newsletterForm && newsletterStatus) {
     }
   });
 }
+
+// Comentarios en la página de artículo
+const commentForm = document.querySelector("#comment-form");
+const commentStatus = document.querySelector("#comment-status");
+const commentsList = document.querySelector("#comments-list");
+const commentsEmpty = document.querySelector("#comments-empty");
+const commentsSection = document.querySelector("#comments-section");
+const articleView = document.querySelector("#local-article-view");
+
+function formatCommentDate(iso) {
+  const date = new Date(iso);
+  return new Intl.DateTimeFormat("es", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+}
+
+function renderComment(comment) {
+  const li = document.createElement("li");
+  li.className = "comment-item";
+  li.dataset.id = comment.id;
+  const header = document.createElement("div");
+  header.className = "comment-header";
+  const autor = document.createElement("strong");
+  autor.className = "comment-autor";
+  autor.textContent = comment.autor;
+  const time = document.createElement("time");
+  time.className = "comment-time";
+  time.dateTime = comment.creado_en;
+  time.textContent = formatCommentDate(comment.creado_en);
+  header.append(autor, time);
+  const contenido = document.createElement("p");
+  contenido.className = "comment-contenido";
+  contenido.textContent = comment.contenido;
+  li.append(header, contenido);
+  return li;
+}
+
+async function loadComments(noticiaId) {
+  if (!commentsList || !commentsEmpty || !commentsSection) return;
+  try {
+    const { data, error } = await window.FlashNoticiosoDB.client
+      .from("comentarios")
+      .select("*")
+      .eq("noticia_id", noticiaId)
+      .eq("aprobado", true)
+      .order("creado_en", { ascending: true });
+    if (error) throw error;
+    commentsList.replaceChildren(...(data || []).map(renderComment));
+    commentsEmpty.hidden = (data || []).length > 0;
+    commentsSection.hidden = false;
+  } catch (error) {
+    console.error("No se pudieron cargar los comentarios:", error);
+    commentsSection.hidden = true;
+  }
+}
+
+if (commentForm && commentStatus && articleView) {
+  commentForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const noticiaId = new URLSearchParams(window.location.search).get("id");
+    if (!noticiaId) return;
+    const formData = new FormData(commentForm);
+    const payload = {
+      noticia_id: noticiaId,
+      autor: formData.get("autor").trim(),
+      contenido: formData.get("contenido").trim(),
+      email: formData.get("email")?.trim() || null,
+    };
+    if (!payload.autor || !payload.contenido) return;
+    commentStatus.textContent = "Enviando comentario…";
+    try {
+      const { error } = await window.FlashNoticiosoDB.client.from("comentarios").insert(payload);
+      if (error) throw error;
+      commentStatus.textContent = "Comentario enviado. Se publicará tras revisión editorial.";
+      commentForm.reset();
+    } catch (error) {
+      commentStatus.textContent = `No se pudo enviar: ${error.message}`;
+    }
+  });
+}
+
+// Cargar comentarios al renderizar artículo local
+const originalRenderArticlePage = window.renderArticlePage;
+if (typeof originalRenderArticlePage === "function") {
+  window.renderArticlePage = async function () {
+    await originalRenderArticlePage();
+    const noticiaId = new URLSearchParams(window.location.search).get("id");
+    if (noticiaId) loadComments(noticiaId);
+  };
+} else {
+  // Fallback si editorial.js aún no definió renderArticlePage
+  window.addEventListener("DOMContentLoaded", () => {
+    const noticiaId = new URLSearchParams(window.location.search).get("id");
+    if (noticiaId) loadComments(noticiaId);
+  });
+}
