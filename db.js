@@ -307,6 +307,11 @@
   }
 
   async function saveArticle(article) {
+    const session = await getAuthSession();
+    if (!session) {
+      throw new Error("Inicia sesión con tu usuario editorial antes de guardar noticias.");
+    }
+
     const payload = {
       id: article.id,
       data: await sanitizeArticleForCloud(article),
@@ -349,6 +354,11 @@
   }
 
   async function removeArticle(id) {
+    const session = await getAuthSession();
+    if (!session) {
+      throw new Error("Inicia sesión con tu usuario editorial antes de borrar noticias.");
+    }
+
     const { error } = await getCloudClient()
       .from("noticias")
       .delete()
