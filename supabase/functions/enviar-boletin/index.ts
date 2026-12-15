@@ -97,12 +97,13 @@ Deno.serve(async (req) => {
   if (!siteUrl) return json({ error: "Falta SITE_URL en secretos." }, 500);
 
   const authHeader = req.headers.get("Authorization") || "";
+  const webhookHeader = req.headers.get("X-Webhook-Secret") || "";
   const body = await req.json().catch(() => ({}));
   const isAutoTrigger = body.trigger === "auto";
 
   let admin;
   if (isAutoTrigger) {
-    if (!webhookSecret || authHeader !== `Bearer ${webhookSecret}`) {
+    if (!webhookSecret || webhookHeader !== webhookSecret) {
       return json({ error: "Secreto de webhook inválido." }, 401);
     }
     admin = createClient(supabaseUrl, serviceKey);
