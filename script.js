@@ -268,18 +268,4 @@ if (commentForm && commentStatus && articleView) {
   });
 }
 
-// Cargar comentarios al renderizar artículo local
-const originalRenderArticlePage = window.renderArticlePage;
-if (typeof originalRenderArticlePage === "function") {
-  window.renderArticlePage = async function () {
-    await originalRenderArticlePage();
-    const noticiaId = new URLSearchParams(window.location.search).get("id");
-    if (noticiaId) loadComments(noticiaId);
-  };
-} else {
-  // Fallback si editorial.js aún no definió renderArticlePage
-  window.addEventListener("DOMContentLoaded", () => {
-    const noticiaId = new URLSearchParams(window.location.search).get("id");
-    if (noticiaId) loadComments(noticiaId);
-  });
-}
+window.loadComments = loadComments;

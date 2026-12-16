@@ -223,13 +223,18 @@
       rows.forEach((article) => {
         const local = cachedById.get(article.id);
         if (!local) return;
-        if ((!article.cover || !article.cover.blob) && local.cover && local.cover.blob instanceof Blob) article.cover = local.cover;
-        if ((!article.video || !article.video.blob) && local.video && local.video.blob instanceof Blob) article.video = local.video;
+        // No reemplazar una URL pública de Supabase Storage con un blob local:
+        // el blob solo existe en el dispositivo que subió el archivo.
+        if (article.cover && article.cover.url) return;
+        if (!article.cover && local.cover && local.cover.blob instanceof Blob) article.cover = local.cover;
+        if (article.video && article.video.url) return;
+        if (!article.video && local.video && local.video.blob instanceof Blob) article.video = local.video;
         if (Array.isArray(local.gallery) && local.gallery.length && Array.isArray(article.gallery)) {
           const localBlobs = local.gallery.map((item) => (item && item.blob instanceof Blob ? item.blob : null));
-          article.gallery = article.gallery.map((item, index) => (
-            localBlobs[index] ? { ...item, blob: localBlobs[index] } : item
-          ));
+          article.gallery = article.gallery.map((item, index) => {
+            if (item && item.url) return item;
+            return localBlobs[index] ? { ...item, blob: localBlobs[index] } : item;
+          });
         }
       });
 
@@ -275,10 +280,20 @@
             request.onerror = () => reject(request.error || new Error("No se pudo leer el caché local."));
           });
           if (local) {
-            if ((!article.cover || !article.cover.blob) && local.cover && local.cover.blob instanceof Blob) article.cover = local.cover;
-            if ((!article.video || !article.video.blob) && local.video && local.video.blob instanceof Blob) article.video = local.video;
+            // No reemplazar URLs públicas de Supabase Storage con blobs locales
+            if (article.cover && article.cover.url) {
+              // mantener la URL pública
+            } else if (!article.cover && local.cover && local.cover.blob instanceof Blob) {
+              article.cover = local.cover;
+            }
+            if (article.video && article.video.url) {
+              // mantener la URL pública
+            } else if (!article.video && local.video && local.video.blob instanceof Blob) {
+              article.video = local.video;
+            }
             if (Array.isArray(local.gallery) && Array.isArray(article.gallery)) {
               article.gallery = article.gallery.map((item, index) => {
+                if (item && item.url) return item;
                 const localItem = local.gallery[index];
                 return localItem && localItem.blob instanceof Blob ? { ...item, blob: localItem.blob } : item;
               });

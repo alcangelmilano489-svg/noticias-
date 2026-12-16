@@ -173,15 +173,15 @@
 
   function assetUrl(asset) {
     if (!asset) return "";
+    // URL pública de Supabase Storage: funciona en cualquier dispositivo
+    if (typeof asset.url === "string" && /^https?:\/\//i.test(asset.url)) return asset.url;
+    // Blob local: solo en el dispositivo que subió el archivo
     if (asset.blob instanceof Blob) {
       if (!objectUrls.has(asset.blob)) {
         objectUrls.set(asset.blob, URL.createObjectURL(asset.blob));
       }
       return objectUrls.get(asset.blob);
     }
-    // En otros dispositivos no hay Blob local: la foto/video vive en
-    // Supabase Storage y se usa su URL pública.
-    if (typeof asset.url === "string" && /^https?:\/\//i.test(asset.url)) return asset.url;
     return "";
   }
 
