@@ -522,6 +522,9 @@
 
       const commentsSection = document.querySelector("#comments-section");
       if (commentsSection) commentsSection.hidden = false;
+      if (typeof window.loadComments === "function") {
+        window.loadComments(id);
+      }
     } catch (error) {
       console.error("No se pudo abrir la noticia local.", error);
       setStatus(status, `No se pudo abrir la noticia local: ${error.message}`, true);

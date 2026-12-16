@@ -241,6 +241,8 @@ async function loadComments(noticiaId) {
   }
 }
 
+window.loadComments = loadComments;
+
 if (commentForm && commentStatus && articleView) {
   commentForm.addEventListener("submit", async (event) => {
     event.preventDefault();
