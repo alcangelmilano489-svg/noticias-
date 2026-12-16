@@ -175,6 +175,18 @@
     if (!asset) return "";
     // URL pública de Supabase Storage: funciona en cualquier dispositivo
     if (typeof asset.url === "string" && /^https?:\/\//i.test(asset.url)) return asset.url;
+    // Si solo hay path pero no URL pública, construirla
+    if (typeof asset.path === "string" && asset.path) {
+      const client = getCloudClient();
+      if (client) {
+        try {
+          const { data } = client.storage.from(MEDIA_BUCKET).getPublicUrl(asset.path);
+          if (data && data.publicUrl) return data.publicUrl;
+        } catch (_e) {
+          // silencioso
+        }
+      }
+    }
     // Blob local: solo en el dispositivo que subió el archivo
     if (asset.blob instanceof Blob) {
       if (!objectUrls.has(asset.blob)) {
@@ -376,18 +388,34 @@
     media.src = url;
     if (video) {
       media.controls = true;
-      media.preload = "metadata";
+      media.preload = "auto";
       media.playsInline = true;
       media.setAttribute("webkit-playsinline", "");
+      media.setAttribute("crossorigin", "anonymous");
       media.setAttribute("aria-label", caption);
+      media.style.width = "100%";
+      media.style.height = "auto";
+      media.style.display = "block";
+      media.style.margin = "0 auto";
+      media.addEventListener("loadedmetadata", () => {
+        if (media.duration) {
+          media.currentTime = 0;
+        }
+      });
       media.addEventListener("error", () => {
         media.src = "";
+        media.style.display = "none";
         const fig = figure.querySelector("figcaption");
-        if (fig) fig.textContent = (caption || "") + " (no se pudo cargar el video)";
+        if (fig) fig.textContent = (caption || "") + " (video no disponible)";
       });
     } else {
       media.alt = caption;
       media.loading = "lazy";
+      media.style.width = "100%";
+      media.style.height = "auto";
+      media.style.display = "block";
+      media.style.margin = "0 auto";
+      media.setAttribute("crossorigin", "anonymous");
       media.addEventListener("error", () => {
         media.src = "";
         media.style.display = "none";
