@@ -372,13 +372,26 @@
     const figure = document.createElement("figure");
     figure.className = video ? "article-video" : "article-figure";
     const media = document.createElement(video ? "video" : "img");
-    media.src = assetUrl(asset);
+    const url = assetUrl(asset);
+    media.src = url;
     if (video) {
       media.controls = true;
       media.preload = "metadata";
+      media.playsInline = true;
+      media.setAttribute("webkit-playsinline", "");
       media.setAttribute("aria-label", caption);
+      media.addEventListener("error", () => {
+        media.src = "";
+        const fig = figure.querySelector("figcaption");
+        if (fig) fig.textContent = (caption || "") + " (no se pudo cargar el video)";
+      });
     } else {
       media.alt = caption;
+      media.loading = "lazy";
+      media.addEventListener("error", () => {
+        media.src = "";
+        media.style.display = "none";
+      });
     }
     figure.append(media);
     if (caption) {
@@ -506,6 +519,9 @@
       }
       if (breadcrumbCurrent) breadcrumbCurrent.textContent = article.title;
       renderLocalArticle(view, article);
+
+      const commentsSection = document.querySelector("#comments-section");
+      if (commentsSection) commentsSection.hidden = false;
     } catch (error) {
       console.error("No se pudo abrir la noticia local.", error);
       setStatus(status, `No se pudo abrir la noticia local: ${error.message}`, true);

@@ -8,11 +8,11 @@
   <title>NASA prueba tecnologías para hábitats espaciales | Flash Noticioso</title>
   <link rel="preconnect" href="https://intn24.lalr.co">
   <link rel="stylesheet" href="styles.css?v=2">
-  <script src="script.js?v=2" defer></script>
+  <script src="script.js?v=3" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer></script>
   <script src="supabase-config.js?v=1" defer></script>
   <script src="db.js?v=9" defer></script>
-  <script src="editorial.js?v=11" defer></script>
+  <script src="editorial.js?v=12" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -61,31 +61,32 @@
           <a class="text-link" href="index.html">Volver a portada <span aria-hidden="true">→</span></a>
         </aside>
       </div>
-      <section class="comments-section" id="comments-section" aria-labelledby="comments-title" hidden>
-        <h2 id="comments-title">Comentarios</h2>
-        <p class="comments-note">Los comentarios se publican tras revisión editorial.</p>
-        <form class="comment-form" id="comment-form" aria-label="Escribir un comentario">
-          <div class="comment-form-row">
-            <label for="comment-autor">Nombre <span aria-hidden="true">*</span></label>
-            <input id="comment-autor" name="autor" type="text" required maxlength="80" autocomplete="name">
-          </div>
-          <div class="comment-form-row">
-            <label for="comment-email">Correo (opcional, no se publica)</label>
-            <input id="comment-email" name="email" type="email" maxlength="120" autocomplete="email">
-          </div>
-          <div class="comment-form-row comment-form-full">
-            <label for="comment-contenido">Comentario <span aria-hidden="true">*</span></label>
-            <textarea id="comment-contenido" name="contenido" rows="4" required maxlength="2000"></textarea>
-          </div>
-          <button class="button button-publish" type="submit">Enviar comentario</button>
-          <p class="comment-status" id="comment-status" role="status" aria-live="polite"></p>
-        </form>
-        <ul class="comments-list" id="comments-list" aria-label="Lista de comentarios aprobados"></ul>
-        <p class="comments-empty" id="comments-empty" hidden>Todavía no hay comentarios aprobados. ¡Sé el primero en opinar!</p>
-      </section>
     </article>
     <article id="local-article-view" hidden></article>
     <p id="local-article-status" class="editorial-message" role="status" hidden></p>
+
+    <section class="comments-section" id="comments-section" aria-labelledby="comments-title" hidden>
+      <h2 id="comments-title">Comentarios</h2>
+      <p class="comments-note">Los comentarios se publican tras revisión editorial.</p>
+      <form class="comment-form" id="comment-form" aria-label="Escribir un comentario">
+        <div class="comment-form-row">
+          <label for="comment-autor">Nombre <span aria-hidden="true">*</span></label>
+          <input id="comment-autor" name="autor" type="text" required maxlength="80" autocomplete="name">
+        </div>
+        <div class="comment-form-row">
+          <label for="comment-email">Correo (opcional, no se publica)</label>
+          <input id="comment-email" name="email" type="email" maxlength="120" autocomplete="email">
+        </div>
+        <div class="comment-form-row comment-form-full">
+          <label for="comment-contenido">Comentario <span aria-hidden="true">*</span></label>
+          <textarea id="comment-contenido" name="contenido" rows="4" required maxlength="2000"></textarea>
+        </div>
+        <button class="button button-publish" type="submit">Enviar comentario</button>
+        <p class="comment-status" id="comment-status" role="status" aria-live="polite"></p>
+      </form>
+      <ul class="comments-list" id="comments-list" aria-label="Lista de comentarios aprobados"></ul>
+      <p class="comments-empty" id="comments-empty" hidden>Todavía no hay comentarios aprobados. ¡Sé el primero en opinar!</p>
+    </section>
   </main>
 
   <footer class="site-footer">
