@@ -389,8 +389,6 @@
     if (video) {
       media.controls = true;
       media.preload = "auto";
-      media.playsInline = true;
-      media.setAttribute("webkit-playsinline", "");
       media.setAttribute("crossorigin", "anonymous");
       media.setAttribute("aria-label", caption);
       media.style.width = "100%";
