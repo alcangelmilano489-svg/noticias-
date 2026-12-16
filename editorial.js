@@ -175,12 +175,25 @@
     if (!asset) return "";
     // URL pública de Supabase Storage: funciona en cualquier dispositivo
     if (typeof asset.url === "string" && /^https?:\/\//i.test(asset.url)) return asset.url;
-    // Si solo hay path pero no URL pública, construirla
+    // Si solo hay path pero no URL pública, construirla desde el bucket
     if (typeof asset.path === "string" && asset.path) {
       const client = getCloudClient();
       if (client) {
         try {
           const { data } = client.storage.from(MEDIA_BUCKET).getPublicUrl(asset.path);
+          if (data && data.publicUrl) return data.publicUrl;
+        } catch (_e) {
+          // silencioso
+        }
+      }
+    }
+    // Si solo hay nombre, intentar construir la URL por defecto
+    if (typeof asset.name === "string" && asset.name) {
+      const client = getCloudClient();
+      if (client) {
+        try {
+          const path = asset.name.includes("/") ? asset.name : `noticias-media/${asset.name}`;
+          const { data } = client.storage.from(MEDIA_BUCKET).getPublicUrl(path);
           if (data && data.publicUrl) return data.publicUrl;
         } catch (_e) {
           // silencioso
@@ -389,6 +402,8 @@
     if (video) {
       media.controls = true;
       media.preload = "auto";
+      media.playsInline = true;
+      media.setAttribute("webkit-playsinline", "");
       media.setAttribute("crossorigin", "anonymous");
       media.setAttribute("aria-label", caption);
       media.style.width = "100%";
